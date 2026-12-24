@@ -13,13 +13,21 @@ on:
         required: true
         type: number
         default: 158
+      release_mode:
+        description: "Build a signed candidate first, or publish after device testing"
+        required: true
+        type: choice
+        options:
+          - candidate
+          - publish
+        default: candidate
       prerelease:
         description: "Publish as a pre-release"
         required: true
         type: boolean
         default: true
       confirm_device_tested:
-        description: "Confirm this exact release candidate was tested on a real Android device"
+        description: "For publish mode: confirm this commit/version was tested on a real Android device"
         required: true
         type: boolean
         default: false
@@ -40,6 +48,7 @@ jobs:
     env:
       RELEASE_VERSION: ${{ inputs.release_version }}
       VERSION_CODE: ${{ inputs.version_code }}
+      RELEASE_MODE: ${{ inputs.release_mode }}
       PRERELEASE: ${{ inputs.prerelease }}
       CONFIRM_DEVICE_TESTED: ${{ inputs.confirm_device_tested }}
 
@@ -66,8 +75,12 @@ jobs:
             echo "::error::version_code must be an integer of at least 158 and must increase for every later release."
             exit 1
           fi
-          if [[ "$CONFIRM_DEVICE_TESTED" != "true" ]]; then
-            echo "::error::Test this release candidate on a real Android device, then rerun and confirm the device-test checkbox."
+          if [[ "$RELEASE_MODE" == "publish" && "$CONFIRM_DEVICE_TESTED" != "true" ]]; then
+            echo "::error::Before publish mode, install and test this commit/version on a real Android device, then confirm the device-test checkbox."
+            exit 1
+          fi
+          if [[ "$RELEASE_MODE" != "candidate" && "$RELEASE_MODE" != "publish" ]]; then
+            echo "::error::Unknown release_mode. Choose candidate or publish."
             exit 1
           fi
           for secret_name in RELEASE_KEYSTORE_BASE64 RELEASE_KEYSTORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD; do
@@ -227,7 +240,17 @@ jobs:
             echo "Validation: DSD decoder unit tests, APK archive, signature, alignment, package identity, and required native libraries passed."
           } > release-assets/BUILD-INFO.txt
 
+      - name: Upload signed release candidate for device testing
+        if: inputs.release_mode == 'candidate'
+        uses: actions/upload-artifact@v4
+        with:
+          name: hybrid-music-release-candidate-v${{ inputs.release_version }}
+          path: release-assets/*
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Create GitHub Release and upload assets
+        if: inputs.release_mode == 'publish'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -286,6 +309,7 @@ jobs:
           gh release create "${args[@]}"
 
       - name: Verify published GitHub Release and assets
+        if: inputs.release_mode == 'publish'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
