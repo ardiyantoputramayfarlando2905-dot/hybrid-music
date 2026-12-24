@@ -59,7 +59,7 @@ After this workflow file is merged into `main` and the four secrets are configur
 2. Select **Publish Hybrid Music Release** and press **Run workflow** on branch `main`.
 3. Choose `candidate` for `release_mode`.
 4. Enter a version such as `1.0.0` and Android `versionCode` `158` for the first release.
-5. Start the workflow. It builds and verifies the APK, then uploads a private-to-the-repository Actions artifact for 14 days. It does **not** create a public Release.
+5. Start the workflow. It builds and verifies the APK, then uploads a temporary Actions artifact for 14 days. It does **not** create a public Release.
 6. Download the candidate artifact from the completed run, install the APK on your Android device, and test installation, normal playback, and the DSD/DST files you intend to support.
 
 ## 5. Publish only after testing
