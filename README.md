@@ -33,16 +33,11 @@ The same official information and clickable contact links are included in the ap
 
 ## Build and release policy
 
-GitHub Actions validates the pinned upstream sources and builds a **Metrolist-FOSS-based Hybrid Music foundation APK** as a CI artifact. That baseline APK is for engineering validation only; it is not the completed three-source integration.
+GitHub Actions validates pinned upstream sources and builds a **Metrolist-FOSS-based Hybrid Music APK**. The baseline workflow is for engineering validation and uses a temporary CI signing key; it must not be published as the final app.
 
-A public GitHub Release must not be created until:
-1. selected BitChord capabilities have been ported into the single app;
-2. overlapping services, players, queues, downloads, and UI implementations have been removed or deliberately excluded;
-3. Android build, unit tests, package metadata, APK signature, alignment, and source-archive checks pass;
-4. GPL-3.0 and third-party notices are preserved; and
-5. the release workflow completes successfully.
+The manual release workflow is documented in [docs/RELEASE-SETUP.md](docs/RELEASE-SETUP.md). It requires a permanent signing keystore stored only in GitHub Actions Secrets, an explicit device-test confirmation, APK and source validation, and a successful release workflow. Ordinary pushes and pull requests never publish a Release automatically.
 
-A copy-ready release description is maintained in [docs/RELEASE-DESCRIPTION-DRAFT.md](docs/RELEASE-DESCRIPTION-DRAFT.md). It is a draft and does not indicate that a public release has been published.
+A copy-ready release description is maintained in [docs/RELEASE-DESCRIPTION-DRAFT.md](docs/RELEASE-DESCRIPTION-DRAFT.md).
 
 ## License
 
