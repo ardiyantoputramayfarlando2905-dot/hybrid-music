@@ -1,6 +1,6 @@
 # HYBRID-MUSIC — GitHub Release Description (Draft)
 
-> **DRAFT ONLY — NOT PUBLISHED.** Fill in the version and release date only after the release candidate has passed the project's release gates. Do not attach the current CI baseline artifact as a public final release: the baseline is an engineering-validation candidate and uses a temporary CI signing key.
+> **DRAFT ONLY — NOT PUBLISHED.** This is a copy-ready description template. The public Release must be created by the manual `Publish Hybrid Music Release` workflow after permanent signing secrets are configured and the exact release candidate has been tested on a real Android device. Never attach the baseline workflow artifact: it is signed with a temporary CI key.
 
 ## About
 
@@ -8,13 +8,14 @@ HYBRID-MUSIC is a single-application Android music player developed and maintain
 
 The project uses the Metrolist FOSS application shell and playback stack, with selected BitChord capabilities integrated into the same application. It is designed to keep one app, one primary playback service, one media session, and one queue.
 
-## Included in this release
+## Included
 
 - Hybrid Music application identity and About screen with official developer and community contacts.
 - DSD decoder integration for DSF/DFF audio and DST-compressed DFF (DSD64), using the existing Metrolist extractor and playback-service pipeline.
-- One FOSS application package.
+- One FOSS Android application package.
+- Source archive, license notices, build information, and SHA-256 checksums.
 
-**Validation note:** CI build, unit-test task, APK archive, signature, alignment, and package identity checks must pass for the actual release candidate. Real-device playback validation is required before describing DSD/DST playback as fully verified.
+**Validation note:** The release workflow runs DSD decoder unit tests and verifies the APK archive, permanent signature, alignment, package identity, and required native libraries. Real-device playback testing is required before publication.
 
 ## Not included / limitations
 
@@ -37,13 +38,3 @@ Developed and maintained by **Putra Mayfarlando Ardiyanto**.
 Thank you for using HYBRID-MUSIC!
 
 — **Putra Mayfarlando Ardiyanto**
-
-## Release checklist (remove this section from the public release description)
-
-- [ ] Final release build produced from the intended commit/tag.
-- [ ] APK tested on supported Android devices, including playback regression tests.
-- [ ] APK signature and alignment verified; release signing key is not the temporary CI key.
-- [ ] SHA-256 checksum generated and checked.
-- [ ] GPL-3.0 and third-party license notices included.
-- [ ] Known limitations and supported formats accurately described.
-- [ ] Release asset and source archive uploaded to GitHub Releases.
