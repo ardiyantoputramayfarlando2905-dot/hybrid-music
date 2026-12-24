@@ -109,7 +109,7 @@
       "owner": "bitchord",
       "status": "ported-pending-validation",
       "implementation": "dsdDecoder/src/main/java/com/metrolist/android/playback/dsd/DsdExtractor.kt",
-      "reason": "The source port is present and wired to the existing extractor pipeline; automated build/tests and real-device playback validation are still pending."
+      "reason": "The source port is wired to the existing extractor pipeline. Latest baseline and signed release-candidate CI passed the DSD decoder unit tests and APK package, signature, and alignment checks; real-device playback validation remains outstanding."
     }
   ]
 }
