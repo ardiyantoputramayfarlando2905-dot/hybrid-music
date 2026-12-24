@@ -1,6 +1,6 @@
 # HYBRID-MUSIC — GitHub Release Description (Draft)
 
-> **DRAFT ONLY — NOT PUBLISHED.** This is a copy-ready description template. The public Release must be created by the manual `Publish Hybrid Music Release` workflow after permanent signing secrets are configured and the exact release candidate has been tested on a real Android device. Never attach the baseline workflow artifact: it is signed with a temporary CI key.
+> **DRAFT ONLY — NOT PUBLISHED.** This is a copy-ready description template. The public Release must be created by the manual `Publish Hybrid Music Release` workflow after permanent signing secrets are configured and the same source commit/version has passed real-device testing. Never attach the baseline workflow artifact: it is signed with a temporary CI key.
 
 ## About
 
