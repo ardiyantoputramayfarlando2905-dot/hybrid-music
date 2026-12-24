@@ -1,0 +1,138 @@
+name: Hybrid Music Baseline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hybrid-music-baseline-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  source-audit:
+    name: Audit pinned sources and duplicate-feature policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out Hybrid Music
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Check out Metrolist source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: MetrolistGroup/Metrolist
+          ref: 73aa21a0c40b58cd248aaaccd2338f1deb96ad26
+          path: upstream/metrolist
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Check out BitChord source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: kushagrasinghx/BitChord
+          ref: 99f43f42ae37dedf3f5f021b1ede437662198f7b
+          path: upstream/bitchord
+          persist-credentials: false
+
+      - name: Validate source map and single-app guardrails
+        run: python3 scripts/verify_integration.py --metrolist-dir upstream/metrolist --bitchord-dir upstream/bitchord
+
+  build-foss-baseline:
+    name: Build one Hybrid Music FOSS baseline APK
+    needs: source-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: Check out Hybrid Music
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Check out pinned Metrolist base
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: MetrolistGroup/Metrolist
+          ref: 73aa21a0c40b58cd248aaaccd2338f1deb96ad26
+          path: upstream/metrolist
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+
+      - name: Apply Hybrid Music identity
+        run: python3 scripts/prepare_hybrid_base.py upstream/metrolist
+
+      - name: Create temporary CI signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          signing_dir="$RUNNER_TEMP/hybrid-signing"
+          mkdir -p "$signing_dir"
+          signing_key="$signing_dir/hybrid-ci.jks"
+          signing_password="hybrid-music-ci-test"
+          keytool -genkeypair -v -storetype JKS \
+            -keystore "$signing_key" \
+            -storepass "$signing_password" \
+            -keypass "$signing_password" \
+            -alias hybrid-music-ci \
+            -dname "CN=Hybrid Music CI,O=Community Build,C=ID" \
+            -keyalg RSA -keysize 2048 -validity 10000 -noprompt
+          {
+            echo "KEYSTORE_PATH=$signing_key"
+            echo "KEYSTORE_PASSWORD=$signing_password"
+            echo "KEY_ALIAS=hybrid-music-ci"
+            echo "KEY_PASSWORD=$signing_password"
+          } >> "$GITHUB_ENV"
+
+      - name: Build the single FOSS release variant
+        working-directory: upstream/metrolist
+        env:
+          APP_VERSION: 14.2.0+hybrid.${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew :androidApp:assembleFossRelease "-PappVersion=$APP_VERSION" \
+            --no-daemon --max-workers=2 --stacktrace
+
+      - name: Verify APK archive, signature, and alignment
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(upstream/metrolist/androidApp/build/outputs/apk/foss/release/*.apk)
+          [[ ${#apks[@]} -eq 1 ]] || {
+            echo "Expected one FOSS APK; found ${#apks[@]}" >&2
+            exit 1
+          }
+          mkdir -p artifact
+          cp "${apks[0]}" artifact/Hybrid-Music-FOSS-baseline.apk
+          unzip -t artifact/Hybrid-Music-FOSS-baseline.apk >/dev/null
+          apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          zipalign="$(find "$ANDROID_HOME/build-tools" -type f -name zipalign | sort -V | tail -n 1)"
+          test -x "$apksigner" && test -x "$zipalign"
+          "$apksigner" verify --verbose --print-certs artifact/Hybrid-Music-FOSS-baseline.apk
+          "$zipalign" -c -v 4 artifact/Hybrid-Music-FOSS-baseline.apk
+          sha256sum artifact/Hybrid-Music-FOSS-baseline.apk > artifact/SHA256SUMS
+          printf '%s\n' "BASELINE ONLY — BitChord candidate features are not yet integrated." > artifact/BUILD-STATUS.txt
+
+      - name: Upload CI baseline artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hybrid-music-foss-baseline-${{ github.run_number }}
+          path: artifact/*
+          if-no-files-found: error
+          retention-days: 14
