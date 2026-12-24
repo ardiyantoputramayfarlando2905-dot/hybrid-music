@@ -51,20 +51,31 @@ Create these exact secret names:
 
 The workflow reads these secrets only during the release build. They are not written into the source tree or release assets.
 
-## 4. Run the release workflow
+## 4. Build and test a signed candidate first
 
-After this workflow file is merged into `main`:
+After this workflow file is merged into `main` and the four secrets are configured:
 
 1. Open the repository **Actions** tab.
-2. Select **Publish Hybrid Music Release**.
-3. Press **Run workflow** and select branch `main`.
-4. Enter a version such as `1.0.0`; the workflow creates tag `v1.0.0`.
-5. Enter an Android `versionCode` greater than the previous APK (the first release defaults to `158`; increase it for each later release).
-6. Keep **prerelease** enabled for the initial candidate.
-7. Only tick **confirm_device_tested** after installing and testing that exact candidate on a real Android device.
-8. Start the workflow.
+2. Select **Publish Hybrid Music Release** and press **Run workflow** on branch `main`.
+3. Choose `candidate` for `release_mode`.
+4. Enter a version such as `1.0.0` and Android `versionCode` `158` for the first release.
+5. Start the workflow. It builds and verifies the APK, then uploads a private-to-the-repository Actions artifact for 14 days. It does **not** create a public Release.
+6. Download the candidate artifact from the completed run, install the APK on your Android device, and test installation, normal playback, and the DSD/DST files you intend to support.
 
-The workflow builds the single FOSS APK, runs the DSD decoder unit tests, checks APK archive/signature/alignment/package identity/native libraries, creates a source archive and SHA-256 checksums, then publishes the Release using the workflow's `contents: write` permission.
+## 5. Publish only after testing
+
+After the candidate passed device testing:
+
+1. Run **Publish Hybrid Music Release** again on `main`.
+2. Use the **same version name and versionCode** that you tested.
+3. Choose `publish` for `release_mode`.
+4. Tick `confirm_device_tested`.
+5. Keep `prerelease` enabled for the initial public candidate unless you explicitly intend a stable release.
+6. Start the workflow.
+
+Publish mode rebuilds and verifies the same source commit/version, creates the GitHub Release, and uploads the APK, source archive, SHA-256 checksums, build information, and license notices using `contents: write`.
+
+The release workflow is manual. Normal pushes and pull requests never publish a public Release automatically.
 
 ## Safety and release notes
 
