@@ -73,7 +73,14 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
 
-      - name: Apply Hybrid Music identity
+      - name: Install pinned Android native toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          android --sdk="$ANDROID_HOME" --no-metrics sdk install "cmake;3.22.1" < <(yes)
+          android --sdk="$ANDROID_HOME" --no-metrics sdk install "ndk;30.0.16248370" < <(yes)
+
+      - name: Apply Hybrid Music identity and DSD module
         run: python3 scripts/prepare_hybrid_base.py upstream/metrolist
 
       - name: Create temporary CI signing key
@@ -105,7 +112,7 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x ./gradlew
-          ./gradlew :androidApp:assembleFossRelease "-PappVersion=$APP_VERSION" \
+          ./gradlew :dsdDecoder:testDebugUnitTest :androidApp:assembleFossRelease "-PappVersion=$APP_VERSION" \
             --no-daemon --max-workers=2 --stacktrace
 
       - name: Verify APK archive, signature, and alignment
@@ -119,20 +126,26 @@ jobs:
             exit 1
           }
           mkdir -p artifact
-          cp "${apks[0]}" artifact/Hybrid-Music-FOSS-baseline.apk
-          unzip -t artifact/Hybrid-Music-FOSS-baseline.apk >/dev/null
+          cp "${apks[0]}" artifact/Hybrid-Music-FOSS-integration.apk
+          unzip -t artifact/Hybrid-Music-FOSS-integration.apk >/dev/null
           apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           zipalign="$(find "$ANDROID_HOME/build-tools" -type f -name zipalign | sort -V | tail -n 1)"
-          test -x "$apksigner" && test -x "$zipalign"
-          "$apksigner" verify --verbose --print-certs artifact/Hybrid-Music-FOSS-baseline.apk
-          "$zipalign" -c -v 4 artifact/Hybrid-Music-FOSS-baseline.apk
-          sha256sum artifact/Hybrid-Music-FOSS-baseline.apk > artifact/SHA256SUMS
-          printf '%s\n' "BASELINE ONLY — BitChord candidate features are not yet integrated." > artifact/BUILD-STATUS.txt
+          aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$apksigner" && test -x "$zipalign" && test -x "$aapt"
+          "$apksigner" verify --verbose --print-certs artifact/Hybrid-Music-FOSS-integration.apk
+          "$zipalign" -c -v 4 artifact/Hybrid-Music-FOSS-integration.apk
+          badging="$("$aapt" dump badging artifact/Hybrid-Music-FOSS-integration.apk)"
+          grep -F "package: name='com.zeein.hybridmusic'" <<< "$badging"
+          grep -F "application-label:'Hybrid Music'" <<< "$badging"
+          unzip -Z1 artifact/Hybrid-Music-FOSS-integration.apk | grep -F 'lib/arm64-v8a/libhybrid_dsd.so'
+          unzip -Z1 artifact/Hybrid-Music-FOSS-integration.apk | grep -F 'lib/arm64-v8a/libhybrid_dst.so'
+          sha256sum artifact/Hybrid-Music-FOSS-integration.apk > artifact/SHA256SUMS
+          printf '%s\n' "INTEGRATION CANDIDATE — DSD/DST is ported; other BitChord feature candidates remain unintegrated. This is not the final Hybrid Music release." > artifact/BUILD-STATUS.txt
 
-      - name: Upload CI baseline artifact
+      - name: Upload CI integration candidate artifact
         uses: actions/upload-artifact@v4
         with:
-          name: hybrid-music-foss-baseline-${{ github.run_number }}
+          name: hybrid-music-foss-integration-${{ github.run_number }}
           path: artifact/*
           if-no-files-found: error
           retention-days: 14

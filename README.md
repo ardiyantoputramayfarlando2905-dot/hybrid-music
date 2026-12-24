@@ -17,7 +17,7 @@ The goal is to integrate distinct capabilities—not copy three projects into se
 
 Existing Metrolist implementations remain canonical where both projects already provide the same capability. The integration map in [docs/INTEGRATION.md](docs/INTEGRATION.md) records what is retained, what is considered duplicate, and which BitChord capabilities still need a real port.
 
-Initial BitChord candidates for technical evaluation include its beat-matched AutoMix, bit-perfect USB output, karaoke processing, and alternative high-resolution source/add-on system. These are **not yet claimed as integrated**.
+**First BitChord feature port:** a dedicated DSD decoder module now handles DSF/DFF audio and DST-compressed DFF (DSD64), converting to 176.4 kHz float PCM while keeping the Metrolist playback service and extractor pipeline. Its C++ decoder is built as two isolated native libraries; the DST component keeps its separate LGPL notices. This feature is under CI validation. AutoMix, bit-perfect USB output, karaoke processing, and alternative high-resolution source/add-on systems remain candidates and are not yet integrated.
 
 ## Build and release policy
 
