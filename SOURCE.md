@@ -12,7 +12,7 @@ Hybrid Music combines work derived from the following GPL-3.0 projects. Their or
 
 ## BitChord
 
-- Upstream: https://github.com/kushagrasinghx/BitChord
+- Upstream: https://github.com/TeamBitChord/BitChord
 - Pinned source tag: `v1.11.1`
 - Tag commit: `99f43f42ae37dedf3f5f021b1ede437662198f7b`
 - License: GNU GPL v3.0

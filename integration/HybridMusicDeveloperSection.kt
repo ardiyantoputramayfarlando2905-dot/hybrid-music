@@ -1,17 +1,18 @@
 /**
- * Hybrid Music official developer and community information.
+ * HYBRID-MUSIC maintainer and community information.
  *
- * This file is copied into Metrolist's shared About screen by the Hybrid Music
- * source preparation step. The upstream app shell and About screen remain intact.
+ * Upstream attribution is retained in LICENSE, SOURCE.md, and THIRD-PARTY-NOTICES.md.
+ * This compact About section presents this app's maintainer and official contacts.
  */
-
 package com.metrolist.shared.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -35,11 +36,16 @@ internal fun HybridMusicDeveloperSection(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
                 text = "📢 INFORMASI RESMI — HYBRID-MUSIC",
@@ -52,7 +58,7 @@ internal fun HybridMusicDeveloperSection(
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = "Bot ini dikembangkan dan dikelola oleh Putra Mayfarlando Ardiyanto.",
+                text = "Aplikasi ini dikembangkan dan dikelola oleh Putra Mayfarlando Ardiyanto.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -60,11 +66,7 @@ internal fun HybridMusicDeveloperSection(
             links.forEach { (label, url) ->
                 Text(
                     text = "$label: $url",
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable { onOpenUrl(url) }
-                            .padding(vertical = 5.dp),
+                    modifier = Modifier.fillMaxWidth().clickable { onOpenUrl(url) }.padding(vertical = 5.dp),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )

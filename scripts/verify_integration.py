@@ -79,6 +79,14 @@ def main() -> int:
     require("HybridUiStyle" in prepare_script, "Hybrid Music UI style integration patch is missing")
     require("hybrid_music_ui_style_bitchord" in prepare_script, "BitChord UI style setting labels are missing")
     require("BitChordShapes" in prepare_script, "BitChord-inspired shape integration is missing")
+    require("remove_region_once" in prepare_script, "About contributor roster cleanup patch is missing")
+    require("effectiveMiniPlayerType" in prepare_script, "BitChord mini-player layout switch is missing")
+    require("glassBorder" in prepare_script, "glass-inspired navigation surface is missing")
+    require("hybridUiTypography" in prepare_script, "BitChord typography integration is missing")
+    developer_section = (root / "integration/HybridMusicDeveloperSection.kt").read_text(encoding="utf-8")
+    require("Aplikasi ini dikembangkan" in developer_section, "Hybrid Music About wording is not corrected")
+    require("Bot ini" not in developer_section, "The old bot wording remains in About")
+    require(manifest["sources"]["bitchord"]["repository"] == "TeamBitChord/BitChord", "BitChord source must use the canonical repository")
     require((root / ".gitignore").is_file(), ".gitignore is missing")
     gitignore = (root / ".gitignore").read_text(encoding="utf-8")
     for required in (".gradle/", "build/", "local.properties", "*.jks"):
@@ -90,10 +98,22 @@ def main() -> int:
             "androidApp/build.gradle.kts",
             "shared/src/commonMain/composeResources/values/strings.xml",
             "shared/src/commonMain/kotlin/com/metrolist/shared/playback/Crossfade.kt",
+            "shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt",
+            "shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/MiniPlayer.kt",
+            "shared/src/commonMain/kotlin/com/metrolist/shared/ui/navigation/FloatingNavigationBar.kt",
+            "shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/CommonTheme.kt",
+            "shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutScreen.kt",
             "LICENSE",
         ):
             require((metrolist / relative_path).is_file(), f"Metrolist source path missing: {relative_path}")
         require(has_gpl3(metrolist / "LICENSE"), "Metrolist upstream license is not GPL-3.0")
+        mobile_app = (metrolist / "shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileApp.kt").read_text(encoding="utf-8")
+        require("val useFloatingNavBar = Settings.shared.floatingNavBar" in mobile_app, "Metrolist floating navigation patch anchor changed")
+        require("MiniPlayerType.MODERN" in mobile_app and "MiniPlayerType.EXPRESSIVE" in mobile_app, "Metrolist mini-player patch anchors changed")
+        nav_source = (metrolist / "shared/src/commonMain/kotlin/com/metrolist/shared/ui/navigation/FloatingNavigationBar.kt").read_text(encoding="utf-8")
+        require("color = MaterialTheme.colorScheme.surfaceContainer" in nav_source and "modifier = itemModifier(item.key)," in nav_source, "Metrolist floating navigation patch anchors changed")
+        about_source = (metrolist / "shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutScreen.kt").read_text(encoding="utf-8")
+        require("contributors = listOf(AboutContributors.lead)" in about_source and "text = text.licenseDescription," in about_source, "Metrolist About roster/license anchors changed")
 
     if args.bitchord_dir:
         bitchord = args.bitchord_dir.resolve()
@@ -104,6 +124,15 @@ def main() -> int:
             "app/src/main/java/com/music/bitchord/playback/smart/TrackAnalyzer.kt",
             "app/src/main/cpp/bitperfect/usb_stream.h",
             "app/src/main/java/com/music/bitchord/playback/dsd/DsdExtractor.kt",
+            "app/src/main/java/com/music/bitchord/ui/components/LiquidGlass.kt",
+            "app/src/main/java/com/music/bitchord/ui/components/GlassNavBar.kt",
+            "app/src/main/java/com/music/bitchord/ui/components/FrostedTopBar.kt",
+            "app/src/main/java/com/music/bitchord/playback/QualityUpgrade.kt",
+            "app/src/main/java/com/music/bitchord/playback/StreamChoice.kt",
+            "app/src/main/java/com/music/bitchord/playback/AudioOutputPolicy.kt",
+            "app/src/main/java/com/music/bitchord/playback/loopmix/LoopMixRenderer.kt",
+            "app/src/main/java/com/music/bitchord/playback/KaraokeProcessor.kt",
+            "app/src/main/java/com/music/bitchord/playback/audio/bitperfect/usb/UsbDirectTransport.kt",
             "app/src/main/cpp/dsd/dsd_decimator.cpp",
             "app/src/main/cpp/dsd/dst/NOTICE.md",
             "LICENSE",

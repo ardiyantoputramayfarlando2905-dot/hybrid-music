@@ -103,7 +103,7 @@ jobs:
       - name: Check out pinned BitChord source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          repository: kushagrasinghx/BitChord
+          repository: TeamBitChord/BitChord
           ref: 99f43f42ae37dedf3f5f021b1ede437662198f7b
           path: upstream/bitchord
           persist-credentials: false
@@ -271,12 +271,13 @@ jobs:
 
           ## Included
           - One FOSS Android application package.
+          - Switchable Metrolist Android and BitChord-inspired Apple-style visual systems, including floating navigation and a glass-inspired translucent control surface.
           - DSD decoder integration for DSF/DFF and DST-compressed DFF (DSD64), using the existing Metrolist playback pipeline.
           - Release APK signed with the project's permanent release key.
           - Source archive, license notices, build information, and SHA-256 checksums.
 
           ## Not included yet
-          AutoMix, bit-perfect USB exclusive output, karaoke/vocal processing, and alternative high-resolution source/add-on systems remain unintegrated candidates.
+          The glass treatment is translucent but does not yet include the full upstream RenderEffect/backdrop blur renderer. AutoMix, bit-perfect USB exclusive output, lossless source upgrades, karaoke/vocal processing, and alternative high-resolution source/add-on systems remain unintegrated candidates.
 
           ## Official developer and community contacts
           - WhatsApp: https://wa.me/628132753301

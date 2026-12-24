@@ -35,7 +35,7 @@ jobs:
       - name: Check out BitChord source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          repository: kushagrasinghx/BitChord
+          repository: TeamBitChord/BitChord
           ref: 99f43f42ae37dedf3f5f021b1ede437662198f7b
           path: upstream/bitchord
           persist-credentials: false
@@ -140,7 +140,7 @@ jobs:
           unzip -Z1 artifact/Hybrid-Music-FOSS-integration.apk | grep -F 'lib/arm64-v8a/libhybrid_dsd.so'
           unzip -Z1 artifact/Hybrid-Music-FOSS-integration.apk | grep -F 'lib/arm64-v8a/libhybrid_dst.so'
           sha256sum artifact/Hybrid-Music-FOSS-integration.apk > artifact/SHA256SUMS
-          printf '%s\n' "INTEGRATION CANDIDATE — DSD/DST is ported; other BitChord feature candidates remain unintegrated. This is not the final Hybrid Music release." > artifact/BUILD-STATUS.txt
+          printf '%s\n' "INTEGRATION CANDIDATE — dual Android/Apple-inspired visual modes and About cleanup are included; DSD/DST is ported pending device playback validation; other BitChord feature candidates remain unintegrated. This is not the final Hybrid Music release." > artifact/BUILD-STATUS.txt
 
       - name: Upload CI integration candidate artifact
         uses: actions/upload-artifact@v4
