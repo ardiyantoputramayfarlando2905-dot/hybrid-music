@@ -25,6 +25,10 @@ Hybrid Music combines work derived from the following GPL-3.0 projects. Their or
 
 Those repositories contain community build scripts and workflows. They are not treated as separate application modules in Hybrid Music.
 
+## Integrated BitChord source
+
+The first integrated BitChord capability is the DSD playback module from the pinned `v1.11.1` source: `app/src/main/java/com/music/bitchord/playback/dsd/` and `app/src/main/cpp/dsd/`. Its package and JNI library names are adapted for Hybrid Music. The DST decoder retains its separate LGPL-2.1-or-later license and original notices. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
 ## Compliance requirements
 
 - Preserve upstream copyright, author, and contributor notices.

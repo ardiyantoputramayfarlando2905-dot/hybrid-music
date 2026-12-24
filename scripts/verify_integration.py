@@ -57,7 +57,7 @@ def main() -> int:
             require((root / feature["implementation"]).exists(), f"implementation missing for {feature['id']}")
 
     require(has_gpl3(root / "LICENSE"), "repository LICENSE is not GNU GPL version 3")
-    require((root / ".gitignore").is_file(), ".gitignore is missing")
+    require((root / "dsdDecoder/build.gradle.kts").is_file(), "DSD decoder module Gradle file is missing")\n    require((root / "dsdDecoder/src/main/cpp/CMakeLists.txt").is_file(), "DSD native CMake file is missing")\n    require((root / "dsdDecoder/src/main/java/com/metrolist/android/playback/dsd/DsdExtractor.kt").is_file(), "DSD extractor implementation is missing")\n    require((root / "THIRD-PARTY-NOTICES.md").is_file(), "third-party notices are missing")\n    require((root / ".gitignore").is_file(), ".gitignore is missing")
     gitignore = (root / ".gitignore").read_text(encoding="utf-8")
     for required in (".gradle/", "build/", "local.properties", "*.jks"):
         require(required in gitignore, f"Android .gitignore entry missing: {required}")

@@ -20,19 +20,96 @@
     }
   },
   "features": [
-    {"id": "app-shell", "owner": "metrolist", "status": "retained", "reason": "One application entry point and navigation shell."},
-    {"id": "playback-service", "owner": "metrolist", "status": "retained", "reason": "One playback service and MediaSession owner."},
-    {"id": "queue", "owner": "metrolist", "status": "retained", "reason": "Avoid a second queue and persistence system."},
-    {"id": "crossfade", "owner": "metrolist", "status": "duplicate-excluded", "reason": "Both upstream projects have crossfade behavior."},
-    {"id": "equalizer-dsp", "owner": "metrolist", "status": "duplicate-excluded", "reason": "Use one DSP chain; port only a processor that fills a verified gap."},
-    {"id": "lyrics", "owner": "metrolist", "status": "duplicate-excluded", "reason": "Keep one lyric data and presentation pipeline."},
-    {"id": "animated-artwork", "owner": "metrolist", "status": "duplicate-excluded", "reason": "Keep one artwork and theme pipeline."},
-    {"id": "offline-downloads", "owner": "metrolist", "status": "duplicate-excluded", "reason": "Keep one downloader and offline storage format."},
-    {"id": "automix-loop-mixing", "owner": "bitchord", "status": "candidate-not-integrated", "reason": "Evaluate and port behind the existing playback controller."},
-    {"id": "bitperfect-usb-output", "owner": "bitchord", "status": "candidate-not-integrated", "reason": "Port only the Android USB exclusive output path after Media3 integration review."},
-    {"id": "karaoke-vocal-processing", "owner": "bitchord", "status": "candidate-not-integrated", "reason": "Review JNI, ONNX models, model licenses, ABI coverage, and runtime memory before integration."},
-    {"id": "hires-addon-sources", "owner": "bitchord", "status": "candidate-not-integrated", "reason": "Adapt unique providers to Metrolist source interfaces; avoid duplicate stream resolution."},
-    {"id": "spotify-playback-integration", "owner": "bitchord", "status": "scope-review", "reason": "Metrolist Spotify import and BitChord Spotify account playback are not necessarily the same behavior."},
-    {"id": "discord-rich-presence", "owner": "bitchord", "status": "scope-review", "reason": "Compare current Metrolist Discord surfaces and avoid duplicate account/presence clients."}
+    {
+      "id": "app-shell",
+      "owner": "metrolist",
+      "status": "retained",
+      "reason": "One application entry point and navigation shell."
+    },
+    {
+      "id": "playback-service",
+      "owner": "metrolist",
+      "status": "retained",
+      "reason": "One playback service and MediaSession owner."
+    },
+    {
+      "id": "queue",
+      "owner": "metrolist",
+      "status": "retained",
+      "reason": "Avoid a second queue and persistence system."
+    },
+    {
+      "id": "crossfade",
+      "owner": "metrolist",
+      "status": "duplicate-excluded",
+      "reason": "Both upstream projects have crossfade behavior."
+    },
+    {
+      "id": "equalizer-dsp",
+      "owner": "metrolist",
+      "status": "duplicate-excluded",
+      "reason": "Use one DSP chain; port only a processor that fills a verified gap."
+    },
+    {
+      "id": "lyrics",
+      "owner": "metrolist",
+      "status": "duplicate-excluded",
+      "reason": "Keep one lyric data and presentation pipeline."
+    },
+    {
+      "id": "animated-artwork",
+      "owner": "metrolist",
+      "status": "duplicate-excluded",
+      "reason": "Keep one artwork and theme pipeline."
+    },
+    {
+      "id": "offline-downloads",
+      "owner": "metrolist",
+      "status": "duplicate-excluded",
+      "reason": "Keep one downloader and offline storage format."
+    },
+    {
+      "id": "automix-loop-mixing",
+      "owner": "bitchord",
+      "status": "candidate-not-integrated",
+      "reason": "Evaluate and port behind the existing playback controller."
+    },
+    {
+      "id": "bitperfect-usb-output",
+      "owner": "bitchord",
+      "status": "candidate-not-integrated",
+      "reason": "Port only the Android USB exclusive output path after Media3 integration review."
+    },
+    {
+      "id": "karaoke-vocal-processing",
+      "owner": "bitchord",
+      "status": "candidate-not-integrated",
+      "reason": "Review JNI, ONNX models, model licenses, ABI coverage, and runtime memory before integration."
+    },
+    {
+      "id": "hires-addon-sources",
+      "owner": "bitchord",
+      "status": "candidate-not-integrated",
+      "reason": "Adapt unique providers to Metrolist source interfaces; avoid duplicate stream resolution."
+    },
+    {
+      "id": "spotify-playback-integration",
+      "owner": "bitchord",
+      "status": "scope-review",
+      "reason": "Metrolist Spotify import and BitChord Spotify account playback are not necessarily the same behavior."
+    },
+    {
+      "id": "discord-rich-presence",
+      "owner": "bitchord",
+      "status": "scope-review",
+      "reason": "Compare current Metrolist Discord surfaces and avoid duplicate account/presence clients."
+    },
+    {
+      "id": "dsd-dsf-dff-playback",
+      "owner": "bitchord",
+      "status": "integrated",
+      "implementation": "dsdDecoder/src/main/java/com/metrolist/android/playback/dsd/DsdExtractor.kt",
+      "reason": "DSF/DFF and DST-compressed DFF decoding feeds the existing Metrolist extractor pipeline as float PCM; one playback service and queue remain."
+    }
   ]
 }
