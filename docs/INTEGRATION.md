@@ -20,6 +20,7 @@ The intended runtime has one owner for each cross-cutting concern:
 |---|---|---|---|
 | Android app shell and navigation | Present | Separate app shell | Keep Metrolist shell; do not bundle BitChord app UI |
 | FOSS distribution | Native FOSS product flavor | GPL-3.0 app | Build one FOSS APK |
+| UI visual style selector | Metrolist theme system | BitChord dark/light surface, spacing, and shape language | Persistent in-app selector now switches shared theme tokens; full BitChord screen-layout parity remains incomplete |
 | YouTube Music playback and media session | Present | Present | Keep one Metrolist playback/session owner |
 | Queue and background playback | Present | Present | Keep one queue and service |
 | Crossfade | Present in Metrolist playback | Present in BitChord | Do not add a second crossfade controller |
