@@ -65,17 +65,19 @@ def main() -> int:
     about_screen = root / "shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/AboutScreen.kt"
     replace_once(
         about_screen,
-        "            CommunitySection(\\n"
-        "                text = text,\\n"
-        "                onOpenLink = openCommunityLink,\\n"
-        "            )\\n",
-        "            CommunitySection(\\n"
-        "                text = text,\\n"
-        "                onOpenLink = openCommunityLink,\\n"
-        "            )\\n"
-        "            HybridMusicDeveloperSection { url ->\\n"
-        "                runCatching { uriHandler.openUri(url) }\\n"
-        "            }\\n",
+        """            CommunitySection(
+                text = text,
+                onOpenLink = openCommunityLink,
+            )
+""",
+        """            CommunitySection(
+                text = text,
+                onOpenLink = openCommunityLink,
+            )
+            HybridMusicDeveloperSection { url ->
+                runCatching { uriHandler.openUri(url) }
+            }
+""",
         "Hybrid Music developer links in About screen",
     )
 
