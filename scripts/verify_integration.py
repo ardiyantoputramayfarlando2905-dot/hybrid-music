@@ -48,13 +48,14 @@ def main() -> int:
         "duplicate-excluded",
         "candidate-not-integrated",
         "scope-review",
+        "ported-pending-validation",
         "integrated",
     }
     for feature in features:
         require(feature["status"] in allowed_statuses, f"unknown status for {feature['id']}")
-        if feature["status"] == "integrated":
+        if feature["status"] in {"integrated", "ported-pending-validation"}:
             implementation = feature.get("implementation")
-            require(implementation, f"{feature['id']} is integrated without an implementation path")
+            require(implementation, f"{feature['id']} is ported without an implementation path")
             require((root / implementation).is_file(), f"implementation missing for {feature['id']}")
 
     require(has_gpl3(root / "LICENSE"), "repository LICENSE is not GNU GPL version 3")
@@ -65,6 +66,15 @@ def main() -> int:
         "DSD extractor implementation is missing",
     )
     require((root / "THIRD-PARTY-NOTICES.md").is_file(), "third-party notices are missing")
+    require(
+        (root / "integration/HybridMusicDeveloperSection.kt").is_file(),
+        "Hybrid Music About screen section source is missing",
+    )
+    prepare_script = (root / "scripts/prepare_hybrid_base.py").read_text(encoding="utf-8")
+    require(
+        "HybridMusicDeveloperSection" in prepare_script,
+        "About screen integration patch is missing from the preparation script",
+    )
     require((root / ".gitignore").is_file(), ".gitignore is missing")
     gitignore = (root / ".gitignore").read_text(encoding="utf-8")
     for required in (".gradle/", "build/", "local.properties", "*.jks"):
@@ -98,9 +108,11 @@ def main() -> int:
         require(has_gpl3(bitchord / "LICENSE"), "BitChord upstream license is not GPL-3.0")
 
     integrated_count = sum(feature["status"] == "integrated" for feature in features)
+    ported_pending_count = sum(feature["status"] == "ported-pending-validation" for feature in features)
     pending_count = sum(feature["status"] in {"candidate-not-integrated", "scope-review"} for feature in features)
     print(
-        f"PASS: {len(features)} feature decisions; {integrated_count} ported feature(s); "
+        f"PASS: {len(features)} feature decisions; {integrated_count} validated integration(s); "
+        f"{ported_pending_count} ported feature(s) await validation; "
         f"{pending_count} feature(s) remain under review."
     )
     print("PASS: single-app guardrails, source pins, and GPL-3.0 project license are valid.")

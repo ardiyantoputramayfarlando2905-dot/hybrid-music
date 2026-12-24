@@ -107,9 +107,9 @@
     {
       "id": "dsd-dsf-dff-playback",
       "owner": "bitchord",
-      "status": "integrated",
+      "status": "ported-pending-validation",
       "implementation": "dsdDecoder/src/main/java/com/metrolist/android/playback/dsd/DsdExtractor.kt",
-      "reason": "DSF/DFF and DST-compressed DFF decoding feeds the existing Metrolist extractor pipeline as float PCM; one playback service and queue remain."
+      "reason": "The source port is present and wired to the existing extractor pipeline; automated build/tests and real-device playback validation are still pending."
     }
   ]
 }
