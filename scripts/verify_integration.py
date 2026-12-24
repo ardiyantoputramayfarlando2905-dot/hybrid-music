@@ -50,6 +50,7 @@ def main() -> int:
         "scope-review",
         "ported-pending-validation",
         "integrated",
+        "partial",
     }
     for feature in features:
         require(feature["status"] in allowed_statuses, f"unknown status for {feature['id']}")
@@ -75,6 +76,9 @@ def main() -> int:
         "HybridMusicDeveloperSection" in prepare_script,
         "About screen integration patch is missing from the preparation script",
     )
+    require("HybridUiStyle" in prepare_script, "Hybrid Music UI style integration patch is missing")
+    require("hybrid_music_ui_style_bitchord" in prepare_script, "BitChord UI style setting labels are missing")
+    require("BitChordShapes" in prepare_script, "BitChord-inspired shape integration is missing")
     require((root / ".gitignore").is_file(), ".gitignore is missing")
     gitignore = (root / ".gitignore").read_text(encoding="utf-8")
     for required in (".gradle/", "build/", "local.properties", "*.jks"):
