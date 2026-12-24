@@ -42,7 +42,7 @@ internal fun HybridMusicDeveloperSection(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
-                text = "Informasi resmi — HYBRID-MUSIC",
+                text = "📢 INFORMASI RESMI — HYBRID-MUSIC",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -59,7 +59,7 @@ internal fun HybridMusicDeveloperSection(
 
             links.forEach { (label, url) ->
                 Text(
-                    text = label,
+                    text = "$label: $url",
                     modifier =
                         Modifier
                             .fillMaxWidth()

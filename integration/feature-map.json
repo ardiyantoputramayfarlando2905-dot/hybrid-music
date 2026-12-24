@@ -27,6 +27,13 @@
       "reason": "One application entry point and navigation shell."
     },
     {
+      "id": "dual-ui-style-selector",
+      "owner": "hybrid",
+      "status": "partial",
+      "implementation": "scripts/prepare_hybrid_base.py",
+      "reason": "A persistent Settings selector now switches the shared app theme between Metrolist and BitChord-inspired global surface, motion, and shape tokens without changing playback state. The separate BitChord page/player/navigation layouts are not yet ported."
+    },
+    {
       "id": "playback-service",
       "owner": "metrolist",
       "status": "retained",
