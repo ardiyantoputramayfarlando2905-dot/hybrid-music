@@ -17,7 +17,19 @@ The goal is to integrate distinct capabilities—not copy three projects into se
 
 Existing Metrolist implementations remain canonical where both projects already provide the same capability. The integration map in [docs/INTEGRATION.md](docs/INTEGRATION.md) records what is retained, what is considered duplicate, and which BitChord capabilities still need a real port.
 
-**First BitChord feature port:** a dedicated DSD decoder module now handles DSF/DFF audio and DST-compressed DFF (DSD64), converting to 176.4 kHz float PCM while keeping the Metrolist playback service and extractor pipeline. Its C++ decoder is built as two isolated native libraries; the DST component keeps its separate LGPL notices. This feature is under CI validation. AutoMix, bit-perfect USB output, karaoke processing, and alternative high-resolution source/add-on systems remain candidates and are not yet integrated.
+**First BitChord feature port:** a dedicated DSD decoder module now handles DSF/DFF audio and DST-compressed DFF (DSD64), converting to 176.4 kHz float PCM while keeping the Metrolist playback service and extractor pipeline. Its C++ decoder is built as two isolated native libraries; the DST component keeps its separate LGPL notices. This feature passes the current CI build and APK checks; real-device playback validation is still required. AutoMix, bit-perfect USB output, karaoke processing, and alternative high-resolution source/add-on systems remain candidates and are not yet integrated.
+
+## Official developer and community contacts
+
+Hybrid Music is developed and maintained by **Putra Mayfarlando Ardiyanto**.
+
+- **WhatsApp:** https://wa.me/628132753301
+- **WhatsApp Channel:** https://whatsapp.com/channel/0029VbDXay93mFY9Aupwqg0O
+- **WhatsApp Group:** https://chat.whatsapp.com/LYQPjhyIRtM2hRM9gGmlWj?s=cl&p=a&iam=2
+- **Telegram:** https://t.me/its_kaeldraven
+- **Instagram:** https://www.instagram.com/archen_rcj0
+
+The same official information and clickable contact links are included in the app's About screen.
 
 ## Build and release policy
 
@@ -29,6 +41,8 @@ A public GitHub Release must not be created until:
 3. Android build, unit tests, package metadata, APK signature, alignment, and source-archive checks pass;
 4. GPL-3.0 and third-party notices are preserved; and
 5. the release workflow completes successfully.
+
+A copy-ready release description is maintained in [docs/RELEASE-DESCRIPTION-DRAFT.md](docs/RELEASE-DESCRIPTION-DRAFT.md). It is a draft and does not indicate that a public release has been published.
 
 ## License
 
