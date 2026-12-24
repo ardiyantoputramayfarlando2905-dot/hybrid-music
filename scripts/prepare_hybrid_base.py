@@ -125,7 +125,9 @@ def main() -> int:
     )
     replace_once(
         appearance_settings,
+        "internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSettingsHost) {\n"
         "    val settings = Settings.shared\n",
+        "internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSettingsHost) {\n"
         "    val settings = Settings.shared\n"
         "    val hybridUiStyleChoices =\n"
         "        listOf(\n"
