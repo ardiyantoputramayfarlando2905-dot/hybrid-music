@@ -148,7 +148,7 @@ def main() -> int:
         "                valueLabel = selectedHybridUiStyleLabel,\n"
         "                choices = hybridUiStyleChoices,\n"
         "                selectedChoiceId = settings.hybridUiStyle.name,\n"
-        "            ) { selected -> settings.hybridUiStyle = HybridUiStyle.valueOf(selected) }\n',
+        "            ) { selected -> settings.hybridUiStyle = HybridUiStyle.valueOf(selected) }\n",
         "Hybrid Music UI style setting row",
     )
 
