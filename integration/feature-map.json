@@ -14,7 +14,7 @@
       "license": "GPL-3.0"
     },
     "bitchord": {
-      "repository": "kushagrasinghx/BitChord",
+      "repository": "TeamBitChord/BitChord",
       "ref": "99f43f42ae37dedf3f5f021b1ede437662198f7b",
       "license": "GPL-3.0"
     }
@@ -31,7 +31,7 @@
       "owner": "hybrid",
       "status": "partial",
       "implementation": "scripts/prepare_hybrid_base.py",
-      "reason": "A persistent Settings selector now switches the shared app theme between Metrolist and BitChord-inspired global surface, motion, and shape tokens without changing playback state. The separate BitChord page/player/navigation layouts are not yet ported."
+      "reason": "The persistent selector now changes the Apple-inspired palette, typography, motion and rounded geometry, and forces floating navigation plus the modern floating mini-player. Metrolist remains the Android-native mode; some secondary screen composition is still shared."
     },
     {
       "id": "playback-service",
@@ -117,6 +117,57 @@
       "status": "ported-pending-validation",
       "implementation": "dsdDecoder/src/main/java/com/metrolist/android/playback/dsd/DsdExtractor.kt",
       "reason": "The source port is wired to the existing extractor pipeline. Latest baseline and signed release-candidate CI passed the DSD decoder unit tests and APK package, signature, and alignment checks; real-device playback validation remains outstanding."
+    },
+    {
+      "id": "bitchord-floating-navigation",
+      "owner": "hybrid",
+      "status": "integrated",
+      "implementation": "scripts/prepare_hybrid_base.py",
+      "reason": "BitChord mode forces floating navigation and the modern floating mini-player without adding another playback or navigation owner."
+    },
+    {
+      "id": "liquid-glass-inspired-navigation",
+      "owner": "hybrid",
+      "status": "partial",
+      "implementation": "scripts/prepare_hybrid_base.py",
+      "reason": "Translucent surfaces, elevated glass-like borders and bubble selection are applied. The original BitChord Android RenderEffect/backdrop blur renderer has not been ported into shared KMP UI."
+    },
+    {
+      "id": "about-maintainer-section",
+      "owner": "hybrid",
+      "status": "integrated",
+      "implementation": "integration/HybridMusicDeveloperSection.kt",
+      "reason": "About shows the Hybrid Music maintainer and community links without duplicating the upstream creator/lead/collaborator roster. Legal notices and the in-app license link are preserved."
+    },
+    {
+      "id": "lossless-source-quality-upgrade",
+      "owner": "bitchord",
+      "status": "candidate-not-integrated",
+      "reason": "Needs a safe stream upgrade path, cache-key isolation and verified source/codec metadata. Do not expose a lossless option before a real lossless source is available."
+    },
+    {
+      "id": "auvalys-inspired-chord-display",
+      "owner": "hybrid",
+      "status": "candidate-not-integrated",
+      "reason": "Possible synchronized chord/lyric view; requires a licensed chord provider and defined offline/cache behavior."
+    },
+    {
+      "id": "auvalys-inspired-ambient-mode",
+      "owner": "hybrid",
+      "status": "candidate-not-integrated",
+      "reason": "Possible artwork-reactive ambient presentation; not yet wired to a runtime screen."
+    },
+    {
+      "id": "auvalys-inspired-music-poster",
+      "owner": "hybrid",
+      "status": "candidate-not-integrated",
+      "reason": "Possible music poster/export tool; not implemented yet."
+    },
+    {
+      "id": "auvalys-inspired-tempo-pitch-controls",
+      "owner": "hybrid",
+      "status": "candidate-not-integrated",
+      "reason": "Requires DSP quality, latency, battery and device compatibility validation."
     }
   ]
 }

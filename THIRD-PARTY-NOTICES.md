@@ -4,7 +4,7 @@
 
 The DSD parser, DSF/DFF extractor, and DSD-to-PCM decimator are adapted from the BitChord project at:
 
-- https://github.com/kushagrasinghx/BitChord
+- https://github.com/TeamBitChord/BitChord
 - Pinned source: `v1.11.1` (`99f43f42ae37dedf3f5f021b1ede437662198f7b`)
 - Project license: GNU GPL v3.0; see the repository `LICENSE`.
 

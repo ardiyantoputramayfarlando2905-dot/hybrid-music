@@ -1,49 +1,61 @@
-# Integration map
+# Integration and feature map
 
-## Architecture decision
+## Architecture
 
-Hybrid Music uses one Android application based on Metrolist's FOSS flavor. Metrolist FOSS is a build flavor of Metrolist, so it is not copied in as another app. BitChord is a source of additional capabilities; its separate application shell, playback service, media session, and duplicate user-facing features are not to be embedded.
+Hybrid Music remains one Android application based on the Metrolist FOSS flavor. Metrolist FOSS is a build flavor, not another app. BitChord is a source of additional capabilities and visual design patterns; its separate application shell, playback service, MediaSession and duplicate screens are not bundled.
 
-The intended runtime has one owner for each cross-cutting concern:
-
-- one app entry point and navigation shell;
+Runtime invariants:
+- one application ID: `com.zeein.hybridmusic`;
 - one primary playback service and MediaSession;
-- one queue and queue persistence model;
-- one download/offline storage implementation;
-- one local-library index where the feature is already supported;
-- one lyrics presentation pipeline for each supported lyrics mode;
-- one equalizer/DSP owner for each effect stage.
+- one queue, cache identity and persistence path;
+- one download and library subsystem wherever Metrolist already provides the capability;
+- BitChord-only capabilities must be adapted to the existing Metrolist controller and verified before being marked integrated.
+
+## Visual systems
+
+| Mode | Design identity | Implemented now | Remaining gap |
+|---|---|---|---|
+| Metrolist · Android | Material 3 Expressive and Android-native navigation | Existing Metrolist theme, components and navigation remain the default | Regression testing after selector changes |
+| BitChord · iOS + Glass | Apple-inspired palette, tighter typography, rounded geometry, floating controls and glass-like surfaces | Persistent selector changes palette, typography, motion and shapes; forces floating navigation and modern floating mini-player; top bar and controls gain translucent/elevated surfaces | Full screen-by-screen layout parity and real Android RenderEffect/backdrop blur |
+
+The current glass treatment is **glass-inspired**, not a claim that BitChord's full Liquid Glass renderer has been ported. That renderer uses Android backdrop APIs and needs an API-level fallback before it can be integrated safely into shared Kotlin Multiplatform UI.
 
 ## Feature decisions
 
-| Capability | Metrolist baseline | BitChord source | Hybrid decision |
+| Capability | Canonical source | Hybrid status | Notes |
 |---|---|---|---|
-| Android app shell and navigation | Present | Separate app shell | Keep Metrolist shell; do not bundle BitChord app UI |
-| FOSS distribution | Native FOSS product flavor | GPL-3.0 app | Build one FOSS APK |
-| UI visual style selector | Metrolist theme system | BitChord dark/light surface, spacing, and shape language | Persistent in-app selector now switches shared theme tokens; full BitChord screen-layout parity remains incomplete |
-| YouTube Music playback and media session | Present | Present | Keep one Metrolist playback/session owner |
-| Queue and background playback | Present | Present | Keep one queue and service |
-| Crossfade | Present in Metrolist playback | Present in BitChord | Do not add a second crossfade controller |
-| Equalizer / audio DSP | Present in Metrolist | Present in BitChord | Keep one DSP chain; evaluate only missing processors |
-| Lyrics and synchronized display | Present | Present | Keep one lyrics pipeline; port only demonstrably unique behavior |
-| Animated artwork / dynamic theme | Present | Present | Keep one artwork and theme system |
-| Offline downloads | Present | Present | Keep one downloader and storage format |
-| Beat-matched AutoMix / loop mixing | Queue-source references exist in Metrolist; equivalent BitChord engine needs comparison | Dedicated analyzer, models, loop-mix and transition code | Candidate for a source-level port; not integrated yet |
-| Bit-perfect USB exclusive output | No matching implementation confirmed in the inspected Metrolist source paths | Dedicated USB / exclusive-output path | Candidate for a source-level port; not integrated yet |
-| DSD file playback (DSF/DFF/DST) | No DSD extractor found in the inspected Metrolist source paths | Dedicated DSF/DFF extractor, DSD-to-PCM decimator, and DST decoder | **Ported; CI build, DSD unit tests, APK packaging, signature, and alignment checks passed**; physical-device playback validation is still required |
-| High-resolution and add-on sources | Metrolist has its own stream/source stack | BitChord has a module/add-on source system and additional provider paths | Candidate; adapt to Metrolist's source contracts rather than duplicate its stream stack |
-| Spotify account playback | Metrolist contains Spotify playlist-import functionality | BitChord advertises Spotify integration | Scope differs; inspect auth/API and playback behavior before deciding what to port |
-| Discord presence | Metrolist contains Discord integration surfaces | BitChord has Discord Rich Presence code | Compare the actual mobile behavior before porting; do not ship two presence clients |
+| App shell, home, search, library, account | Metrolist FOSS | Retained | One navigation and account model |
+| YouTube Music playback, queue, cache, MediaSession | Metrolist FOSS | Retained | Do not add BitChord's second playback service |
+| Lyrics, translations and romanization | Metrolist FOSS | Retained | Keep one lyrics pipeline |
+| Crossfade and equalizer | Metrolist FOSS | Duplicate excluded | Do not copy a second DSP implementation |
+| Offline downloads, backup and playlist import | Metrolist FOSS | Retained | Keep one download/cache and import system |
+| Artwork, dynamic theme and mini-player | Metrolist FOSS + Hybrid | Retained / enhanced | Presentation changes; media session remains shared |
+| Floating navigation and modern mini-player | Hybrid integration | Integrated | Automatically enabled in BitChord visual mode |
+| Glass-like navigation surfaces | Hybrid integration | Partial | Translucency, border and bubble selection are present; actual backdrop blur is not |
+| DSD / DSF / DFF / DST playback | BitChord | Ported, pending device validation | Dedicated decoder uses the Metrolist extractor path; CI tests and packaging checks passed previously |
+| AutoMix / loop mixing | BitChord | Candidate, not integrated | Must use Metrolist's playback controller |
+| Bit-perfect USB output | BitChord | Candidate, not integrated | Requires exclusive-output routing and physical DAC/device tests |
+| Lossless source upgrade | BitChord | Candidate, not integrated | Must verify actual stream format and isolate cache identity |
+| Karaoke / vocal processing | BitChord | Candidate, not integrated | JNI, ONNX runtime/models, ABI and memory budget need review |
+| Hi-res source/add-on systems | BitChord | Candidate, not integrated | Adapt to Metrolist's source interfaces without duplicate resolvers |
+| Spotify playback / Discord Rich Presence | BitChord | Scope review | Compare existing import, account and presence behavior first |
+| Chord display, ambient mode, poster export, tempo/pitch | Auvalys-inspired ideas | Candidate, not integrated | No external product assets or proprietary code copied |
 
-## Porting rules
+## About screen and attribution
 
-1. Compare behavior and dependencies, not only filenames.
-2. Prefer a small adapter around the Metrolist interfaces over copying BitChord's app-level playback and UI stack.
-3. Do not port a BitChord implementation when the same behavior is already covered by Metrolist.
-4. Keep BitChord-specific native libraries and models isolated behind a capability boundary; preserve their notices and licenses.
-5. A feature is not “integrated” until it is reachable from the Hybrid Music app, uses the single playback/session owner, and has automated tests or a documented device test.
-6. Do not publish an APK as the completed Hybrid Music merge while any release-required capability remains only a candidate.
+The generated About page now shows the Hybrid Music maintainer and official community channels. The upstream creator/lead/collaborator roster is removed from the in-app display so it is not mistaken for the Hybrid Music team. This does **not** remove copyright attribution: GPL license text, `SOURCE.md`, `THIRD-PARTY-NOTICES.md`, and the in-app license entry remain.
 
-## Current state
+## Audio-quality policy
 
-The first BitChord-only feature port is DSD playback. It is implemented as an isolated decoder library attached to Metrolist's existing `ExtractorsFactory`; it does not add a second playback service, queue, or player. The latest baseline and signed release-candidate workflows completed successfully, including DSD decoder unit tests and APK packaging, signature, and alignment checks. Real-device playback of representative DSF/DFF/DST files still needs to be confirmed before this feature is marked fully validated. AutoMix, bit-perfect USB, karaoke, and the alternative source system remain unintegrated.
+Do not manufacture quality tiers by relabelling bitrates, upsampling, or exposing a “lossless” option without a verified lossless source. Any quality-upgrade port must report actual stream format, codec, sample rate, bit depth and source where available, and retain a safe fallback when an upgrade is unavailable. The device DAC and output route also determine what can be delivered.
+
+## Release gates
+
+`release_ready` remains `false`. A release candidate still needs:
+1. successful baseline and release-candidate CI for the exact commit;
+2. real-device testing of DSD playback and both visual modes;
+3. API-level testing of glass fallbacks, navigation insets, mini-player interactions and playback continuity;
+4. validation of licensing and notices for added BitChord components;
+5. signing with the permanent release key and the manual release workflow.
+
+The feature map deliberately distinguishes implemented work from candidates so the app does not advertise unshipped features as available.
