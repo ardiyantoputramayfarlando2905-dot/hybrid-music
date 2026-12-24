@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate Hybrid Music's pinned source map and single-app integration guardrails."""
+"""Validate Hybrid Music's pinned sources and single-app integration guardrails."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ def main() -> int:
     require(app["name"] == "Hybrid Music", "application name must be Hybrid Music")
     require(app["application_id"] == "com.zeein.hybridmusic", "unexpected application ID")
     require(app["architecture"] == "single-android-app", "the architecture must remain one Android app")
-    require(app["release_ready"] is False, "release_ready must remain false until integration gates are satisfied")
+    require(app["release_ready"] is False, "release_ready must remain false until all integration gates pass")
 
     features = manifest["features"]
     feature_ids = [feature["id"] for feature in features]
@@ -53,43 +53,60 @@ def main() -> int:
     for feature in features:
         require(feature["status"] in allowed_statuses, f"unknown status for {feature['id']}")
         if feature["status"] == "integrated":
-            require(feature.get("implementation"), f"{feature['id']} is marked integrated without an implementation path")
-            require((root / feature["implementation"]).exists(), f"implementation missing for {feature['id']}")
+            implementation = feature.get("implementation")
+            require(implementation, f"{feature['id']} is integrated without an implementation path")
+            require((root / implementation).is_file(), f"implementation missing for {feature['id']}")
 
     require(has_gpl3(root / "LICENSE"), "repository LICENSE is not GNU GPL version 3")
-    require((root / "dsdDecoder/build.gradle.kts").is_file(), "DSD decoder module Gradle file is missing")\n    require((root / "dsdDecoder/src/main/cpp/CMakeLists.txt").is_file(), "DSD native CMake file is missing")\n    require((root / "dsdDecoder/src/main/java/com/metrolist/android/playback/dsd/DsdExtractor.kt").is_file(), "DSD extractor implementation is missing")\n    require((root / "THIRD-PARTY-NOTICES.md").is_file(), "third-party notices are missing")\n    require((root / ".gitignore").is_file(), ".gitignore is missing")
+    require((root / "dsdDecoder" / "build.gradle.kts").is_file(), "DSD decoder module Gradle file is missing")
+    require((root / "dsdDecoder" / "src/main/cpp/CMakeLists.txt").is_file(), "DSD native CMake file is missing")
+    require(
+        (root / "dsdDecoder" / "src/main/java/com/metrolist/android/playback/dsd/DsdExtractor.kt").is_file(),
+        "DSD extractor implementation is missing",
+    )
+    require((root / "THIRD-PARTY-NOTICES.md").is_file(), "third-party notices are missing")
+    require((root / ".gitignore").is_file(), ".gitignore is missing")
     gitignore = (root / ".gitignore").read_text(encoding="utf-8")
     for required in (".gradle/", "build/", "local.properties", "*.jks"):
         require(required in gitignore, f"Android .gitignore entry missing: {required}")
 
     if args.metrolist_dir:
-        m = args.metrolist_dir.resolve()
-        for rel in (
+        metrolist = args.metrolist_dir.resolve()
+        for relative_path in (
             "androidApp/build.gradle.kts",
             "shared/src/commonMain/composeResources/values/strings.xml",
             "shared/src/commonMain/kotlin/com/metrolist/shared/playback/Crossfade.kt",
             "LICENSE",
         ):
-            require((m / rel).is_file(), f"Metrolist source path missing: {rel}")
-        require(has_gpl3(m / "LICENSE"), "Metrolist upstream license is not GPL-3.0")
+            require((metrolist / relative_path).is_file(), f"Metrolist source path missing: {relative_path}")
+        require(has_gpl3(metrolist / "LICENSE"), "Metrolist upstream license is not GPL-3.0")
 
     if args.bitchord_dir:
-        b = args.bitchord_dir.resolve()
-        for rel in (
+        bitchord = args.bitchord_dir.resolve()
+        for relative_path in (
             "app/build.gradle.kts",
             "app/src/main/java/com/music/bitchord/playback/PlaybackService.kt",
             "app/src/main/java/com/music/bitchord/playback/CrossfadeController.kt",
             "app/src/main/java/com/music/bitchord/playback/smart/TrackAnalyzer.kt",
             "app/src/main/cpp/bitperfect/usb_stream.h",
+            "app/src/main/java/com/music/bitchord/playback/dsd/DsdExtractor.kt",
+            "app/src/main/cpp/dsd/dsd_decimator.cpp",
+            "app/src/main/cpp/dsd/dst/NOTICE.md",
             "LICENSE",
         ):
-            require((b / rel).is_file(), f"BitChord source path missing: {rel}")
-        require(has_gpl3(b / "LICENSE"), "BitChord upstream license is not GPL-3.0")
+            require((bitchord / relative_path).is_file(), f"BitChord source path missing: {relative_path}")
+        require(has_gpl3(bitchord / "LICENSE"), "BitChord upstream license is not GPL-3.0")
 
-    print(f"PASS: {len(features)} feature decisions; one-app guardrails and GPL-3.0 source map are valid.")
+    integrated_count = sum(feature["status"] == "integrated" for feature in features)
+    pending_count = sum(feature["status"] in {"candidate-not-integrated", "scope-review"} for feature in features)
+    print(
+        f"PASS: {len(features)} feature decisions; {integrated_count} ported feature(s); "
+        f"{pending_count} feature(s) remain under review."
+    )
+    print("PASS: single-app guardrails, source pins, and GPL-3.0 project license are valid.")
     if args.metrolist_dir and args.bitchord_dir:
-        print("PASS: pinned Metrolist and BitChord source trees contain the expected integration targets.")
-    print("NOTE: candidate BitChord features remain unintegrated; this audit does not authorize a final release.")
+        print("PASS: pinned Metrolist and BitChord source trees contain the required integration targets.")
+    print("NOTE: release_ready remains false until the remaining feature integration and release tests pass.")
     return 0
 
 
