@@ -104,6 +104,7 @@ def main() -> int:
         "docs/INTEGRATION.md",
         "scripts/prepare_bitchord_base.py",
         "scripts/upgrade_bitchord_toolchain.py",
+        "scripts/ci_baseline_build.sh",
         "scripts/patch_indonesian_localization.py",
         ".github/workflows/baseline.yml",
         ".github/workflows/release.yml",
@@ -150,6 +151,22 @@ def main() -> int:
         'compileSdk = 37',
     ):
         require(token in toolchain, f"toolchain migration is missing {token}")
+
+    baseline_build = (ROOT / "scripts/ci_baseline_build.sh").read_text(encoding="utf-8")
+    for token in (
+        'cat > "$project_dir/keystore.properties" <<EOF',
+        "storeFile=",
+        "storePassword=",
+        "keyAlias=",
+        "keyPassword=",
+        "trap cleanup_signing EXIT",
+        "apksigner",
+    ):
+        require(token in baseline_build, f"baseline signing/verification setup is missing {token}")
+    require(
+        "ORG_GRADLE_PROJECT_storeFile" not in baseline_build,
+        "baseline still passes signing only through unread Gradle project-property variables",
+    )
 
     release_workflow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
     for token in (
