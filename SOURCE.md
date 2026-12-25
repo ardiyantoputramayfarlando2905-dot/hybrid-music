@@ -24,7 +24,8 @@ Hybrid Music is built from two GPL-3.0 Android music-player projects. **BitChord
 
 - Display name: **Hybrid Music**
 - Application ID: `com.zeein.hybridmusic`
-- Production version baseline: `3.1.0`, versionCode `158`
+- Temporary migration baseline: `3.1.0`, versionCode `158` (CI-only)
+- Next public release target: `4.0.0`, versionCode `159` (subject to signing and data-migration gates)
 - The Android namespace stays upstream-compatible; the application ID, launcher name, updater repository and release asset prefix are adapted by `scripts/prepare_bitchord_base.py`.
 - Release updates are checked from this repository: https://github.com/ardiyantoputramayfarlando2905-dot/hybrid-music
 

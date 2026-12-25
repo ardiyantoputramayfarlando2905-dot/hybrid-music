@@ -1,12 +1,16 @@
 # HYBRID-MUSIC — GitHub Release Description (Draft)
 
-> **DRAFT ONLY — NOT PUBLISHED.** The public Release must be created by the manual workflow after permanent signing, data-migration verification and real-device testing. Never attach an artifact signed with a temporary CI key.
+> **DRAFT ONLY — NOT PUBLISHED. Target release: v4.0.0 / versionCode 159.** The public Release must be created by the manual workflow after permanent signing, data-migration verification and real-device testing. Never attach an artifact signed with a temporary CI key.
 
 ## About
 
 HYBRID-MUSIC is a single-application Android music player developed and maintained by **Putra Mayfarlando Ardiyanto**.
 
 The Android application is based on the BitChord 1.12 app shell, UI/UX, navigation and playback architecture. Metrolist is a pinned feature donor only; its independent app shell and playback service are not bundled.
+
+## Build toolchain
+
+The candidate uses Gradle 9.8.1, Android Gradle Plugin 9.4.1, Kotlin 2.5.0 and Compose Multiplatform 1.12.1.
 
 ## Included in the migration candidate
 

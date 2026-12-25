@@ -15,7 +15,7 @@ If the repository's four release Actions secrets are already configured, keep th
 
 If the old secrets are missing, restore them only from the original keystore backup and its saved passwords. Do not create a new key as a workaround.
 
-The key must match the signing certificate recorded in the existing GitHub release APKs. The public certificate fingerprint is available in each release's `APK-SIGNATURE.txt`; compare it locally using the original keystore before running the candidate workflow.
+The workflow downloads the most recent published Hybrid Music APK, compares its certificate SHA-256 with the certificate exported from the configured keystore, and checks that the requested versionCode exceeds the previous release. A mismatch stops before building and reports which signing secret must be restored.
 
 ## 2. Verify or restore repository Actions secrets
 
@@ -30,24 +30,36 @@ Open [Hybrid Music Actions secrets](https://github.com/ardiyantoputramayfarlando
 
 Keep an offline backup of the original keystore. Losing it prevents future APKs from updating current installations.
 
-## 3. Build a signed migration candidate
+## 3. Pinned build toolchain
+
+| Component | Version |
+|---|---:|
+| Gradle Wrapper | 9.8.1 |
+| Android Gradle Plugin | 9.4.1 |
+| Kotlin Gradle Plugin | 2.5.0 |
+| Compose Multiplatform | 1.12.1 |
+| JDK | 17 |
+
+The Gradle distribution is pinned with its official SHA-256 checksum. Shared KMP modules use the Android-KMP library plugin; Android app modules use AGP built-in Kotlin.
+
+## 4. Build a signed migration candidate
 
 After the BitChord-primary changes are merged to `main`:
 
 1. Open Actions and select **Publish Hybrid Music Release**.
 2. Run on `main` using `candidate` mode.
-3. Use version `3.1.0` and Android versionCode `158`; later builds must increase the code.
+3. Use version `4.0.0` and Android versionCode `159`; later builds must increase the code.
 4. Download the signed candidate artifact.
 5. Verify its signing certificate fingerprint matches the existing releases before installation.
 6. Back up important data, then test upgrade installation over the current Hybrid Music package. Check playlists, liked songs, listening history, settings, downloads and backups before accepting the migration.
 
 The baseline CI workflow uses a temporary key. Its APK cannot update an installation signed with the permanent release key.
 
-## 4. Publish only after the candidate passes
+## 5. Publish only after the candidate passes
 
-Run the manual workflow again on `main`, using the exact version and versionCode that passed testing. Choose `publish`, confirm the real-device test, and keep `prerelease` enabled unless a stable release is explicitly intended.
+Run the manual workflow again on `main`, using the next version and a versionCode higher than the latest public release. Choose `publish`, confirm the real-device test, and keep `prerelease` enabled unless a stable release is explicitly intended.
 
-The release workflow reads `integration/feature-map.json` and refuses public publishing while `release_ready` or `data_migration_verified` is false.
+The release workflow reads `integration/feature-map.json`. If `release_ready` or `data_migration_verified` is false, a publish request is downgraded to a permanently signed candidate artifact and no public GitHub Release is created.
 
 The workflow publishes APK variants, the source archive, checksums, build details and license notices. Ordinary pushes and pull requests never publish a release.
 

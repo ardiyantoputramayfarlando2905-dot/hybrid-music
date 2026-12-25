@@ -49,7 +49,7 @@ The in-app settings include **Tentang Hybrid Music**, with maintainer details an
 
 GitHub Actions checks the exact pinned BitChord and Metrolist source revisions, prepares BitChord as Hybrid Music, runs Android unit tests and builds signed production APK candidates. Baseline artifacts use a temporary CI key and **cannot update an installation signed with the permanent release key**.
 
-The manual release workflow uses the permanent keystore stored in repository Actions Secrets. Public publishing is blocked until the candidate passes data-migration review, real-device installation, playback, audio-output, UI-mode and compatibility tests.
+The manual release workflow verifies the permanent keystore certificate against the latest published APK and checks that the new versionCode is higher. If the data-migration gate is still closed, a publish request continues as a permanently signed candidate artifact and does not create a public GitHub Release. Public publishing remains blocked until the candidate passes data-migration review, real-device installation, playback, audio-output, UI-mode and compatibility tests.
 
 ## License
 

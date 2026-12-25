@@ -103,6 +103,8 @@ def main() -> int:
         "README.md",
         "docs/INTEGRATION.md",
         "scripts/prepare_bitchord_base.py",
+        "scripts/upgrade_bitchord_toolchain.py",
+        "scripts/ci_baseline_build.sh",
         "scripts/patch_indonesian_localization.py",
         ".github/workflows/baseline.yml",
         ".github/workflows/release.yml",
@@ -126,9 +128,55 @@ def main() -> int:
         "hybrid_ui_mode",
         "SettingsCategory.ABOUT",
         "patch_indonesian_localization.py",
+        "upgrade_bitchord_toolchain.py",
+        "resValues = true",
+        '"app/build.gradle.kts", "tv/build.gradle.kts", "wearos/build.gradle.kts"' ,
         "for locale_dir in sorted(app_res.glob(\"values-*\")):",
     ):
         require(token in prepare, f"BitChord preparation patch lacks {token}")
+
+    toolchain = (ROOT / "scripts/upgrade_bitchord_toolchain.py").read_text(encoding="utf-8")
+    for token in (
+        'GRADLE_VERSION = "9.8.1"',
+        'AGP_VERSION = "9.4.1"',
+        'KOTLIN_VERSION = "2.5.0"',
+        'COMPOSE_VERSION = "1.12.1"',
+        'id("com.android.kotlin.multiplatform.library")',
+        "androidLibrary",
+        "distributionSha256Sum",
+        'kotlin.directories += "../wearos/protocol"',
+        'java.srcDir("../app/src/main/java"); kotlin.directories += "../app/src/main/java"',
+        'java.srcDir("../app/src/debug/java"); kotlin.directories += "../app/src/debug/java"',
+        'kotlin.directories += "protocol"',
+        'compileSdk = 37',
+    ):
+        require(token in toolchain, f"toolchain migration is missing {token}")
+
+    baseline_build = (ROOT / "scripts/ci_baseline_build.sh").read_text(encoding="utf-8")
+    for token in (
+        'cat > "$project_dir/keystore.properties" <<EOF',
+        "storeFile=",
+        "storePassword=",
+        "keyAlias=",
+        "keyPassword=",
+        "trap cleanup_signing EXIT",
+        "apksigner",
+    ):
+        require(token in baseline_build, f"baseline signing/verification setup is missing {token}")
+    require(
+        "ORG_GRADLE_PROJECT_storeFile" not in baseline_build,
+        "baseline still passes signing only through unread Gradle project-property variables",
+    )
+
+    release_workflow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+    for token in (
+        "id: release_gate",
+        "previous_fingerprint",
+        "current_fingerprint",
+        "steps.release_gate.outputs.publish_allowed != 'true'",
+        "steps.release_gate.outputs.publish_allowed == 'true'",
+    ):
+        require(token in release_workflow, f"release workflow safety check missing {token}")
 
     if args.bitchord_dir:
         base = args.bitchord_dir.resolve()
@@ -138,6 +186,11 @@ def main() -> int:
                 "settings.gradle.kts",
                 "build.gradle.kts",
                 "gradlew",
+                "gradle/wrapper/gradle-wrapper.properties",
+                "shared/build.gradle.kts",
+                "sharedUi/build.gradle.kts",
+                "tv/build.gradle.kts",
+                "wearos/build.gradle.kts",
                 "app/build.gradle.kts",
                 "app/src/main/AndroidManifest.xml",
                 "app/src/main/java/com/music/bitchord/MainActivity.kt",
@@ -146,6 +199,8 @@ def main() -> int:
                 "app/src/main/res/values/strings.xml",
                 "app/src/main/res/values-id/strings.xml",
                 "sharedUi/src/commonMain/composeResources/values-id/strings.xml",
+                "app/src/main/java/androidx/media3/decoder/ffmpeg/FfmpegAudioRenderer.java",
+                "app/src/main/java/androidx/media3/decoder/ffmpeg/FfmpegLibrary.java",
                 "app/src/main/java/com/music/bitchord/playback/PlaybackService.kt",
                 "app/src/main/java/com/music/bitchord/playback/dsd/DsdExtractor.kt",
                 "LICENSE",

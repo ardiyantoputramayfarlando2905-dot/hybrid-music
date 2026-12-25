@@ -1,168 +1,65 @@
 name: Hybrid Music BitChord Baseline
-
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
   group: hybrid-music-bitchord-baseline-${{ github.ref }}
   cancel-in-progress: true
-
 jobs:
   source-audit:
     name: Audit BitChord base and Metrolist donor
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Check out Hybrid Music
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-
-      - name: Check out BitChord primary source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: TeamBitChord/BitChord
           ref: 7709344e7a1210945693155a7d61649e04b7bb0e
           path: upstream/bitchord
           persist-credentials: false
-
-      - name: Check out Metrolist feature donor
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: MetrolistGroup/Metrolist
           ref: b3a0193e94ffef7a6ddfdfdb2ad561d581999a6f
           path: upstream/metrolist
           submodules: recursive
           persist-credentials: false
-
-      - name: Validate pinned upstream sources and migration guardrails
-        run: |
-          python3 scripts/verify_integration.py \
-            --bitchord-dir upstream/bitchord \
-            --metrolist-dir upstream/metrolist
-
+      - run: python3 scripts/verify_integration.py --bitchord-dir upstream/bitchord --metrolist-dir upstream/metrolist
   build-bitchord-primary:
     name: Build the BitChord-primary Hybrid Music APK
     needs: source-audit
     runs-on: ubuntu-latest
     timeout-minutes: 100
     steps:
-      - name: Check out Hybrid Music
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-
-      - name: Check out pinned BitChord app base
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: TeamBitChord/BitChord
           ref: 7709344e7a1210945693155a7d61649e04b7bb0e
           path: upstream/bitchord
           persist-credentials: false
-
-      - name: Check out pinned Metrolist feature donor
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: MetrolistGroup/Metrolist
           ref: b3a0193e94ffef7a6ddfdfdb2ad561d581999a6f
           path: upstream/metrolist
           submodules: recursive
           persist-credentials: false
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           distribution: temurin
           java-version: "17"
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
-
-      - name: Install Android 37 and native build tools
-        shell: bash
-        run: |
-          set -euo pipefail
-          sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "cmake;3.22.1" "ndk;30.0.16248370"
-          # API 37.0 is published under android-37.0, while this pinned AGP
-          # resolves compileSdk = 37 from the android-37 directory name.
-          ln -sfn "$ANDROID_HOME/platforms/android-37.0" "$ANDROID_HOME/platforms/android-37"
-
-      - name: Prepare BitChord as Hybrid Music
-        run: python3 scripts/prepare_bitchord_base.py upstream/bitchord
-
-      - name: Create temporary CI signing key
-        shell: bash
-        run: |
-          set -euo pipefail
-          signing_dir="$RUNNER_TEMP/hybrid-signing"
-          mkdir -p "$signing_dir"
-          signing_key="$signing_dir/hybrid-ci.p12"
-          signing_password="hybrid-music-ci-test"
-          keytool -genkeypair -v -storetype PKCS12 \
-            -keystore "$signing_key" \
-            -storepass "$signing_password" \
-            -keypass "$signing_password" \
-            -alias hybrid-music-ci \
-            -dname "CN=Hybrid Music CI,O=Community Build,C=ID" \
-            -keyalg RSA -keysize 2048 -validity 10000 -noprompt
-          {
-            echo "storeFile=$signing_key"
-            echo "storePassword=$signing_password"
-            echo "keyAlias=hybrid-music-ci"
-            echo "keyPassword=$signing_password"
-          } > upstream/bitchord/keystore.properties
-
-      - name: Run Android unit tests and build signed production APKs
-        working-directory: upstream/bitchord
-        run: |
-          set -euo pipefail
-          chmod +x ./gradlew
-          ./gradlew :app:testProdDebugUnitTest :app:assembleProdRelease \
-            --no-daemon --max-workers=2 --stacktrace
-
-      - name: Verify APK identity, signature, alignment and archive integrity
-        shell: bash
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          apks=(upstream/bitchord/app/build/outputs/apk/prod/release/*.apk)
-          if [[ ${#apks[@]} -lt 1 ]]; then
-            echo "Expected production Hybrid Music APKs." >&2
-            exit 1
-          fi
-          apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
-          zipalign="$(find "$ANDROID_HOME/build-tools" -type f -name zipalign | sort -V | tail -n 1)"
-          aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
-          test -x "$apksigner" && test -x "$zipalign" && test -x "$aapt"
-          mkdir -p artifact/apks
-          for apk in "${apks[@]}"; do
-            unzip -t "$apk" >/dev/null
-            "$apksigner" verify --verbose --print-certs "$apk"
-            "$zipalign" -c -v 4 "$apk"
-            badging="$("$aapt" dump badging "$apk")"
-            grep -F "package: name='com.zeein.hybridmusic'" <<< "$badging"
-            grep -F "application-label:'Hybrid Music'" <<< "$badging"
-            grep -F "versionCode='158'" <<< "$badging"
-            cp "$apk" artifact/apks/
-          done
-          sha256sum artifact/apks/*.apk > artifact/SHA256SUMS
-          printf '%s\n' \
-            "BITCHORD-PRIMARY INTEGRATION CANDIDATE" \
-            "Primary app shell, playback service, queue, UI and settings: BitChord 1.12." \
-            "Hybrid Music application ID: com.zeein.hybridmusic." \
-            "Metrolist is a pinned feature donor only; unique Shazam, DLNA/F-Cast/Sonos, playlist-import and backup ports remain under review." \
-            "Temporary CI signing key: this APK cannot update an installation signed with the permanent release key." \
-            "Do not publish until data migration, donor-feature review and real-device playback/UI checks pass." \
-            > artifact/BUILD-STATUS.txt
-
-      - name: Upload BitChord-primary integration artifact
-        uses: actions/upload-artifact@v4
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+      - name: Prepare and build (:app:assembleProdRelease via prepare_bitchord_base.py)
+        run: bash scripts/ci_baseline_build.sh
+      - uses: actions/upload-artifact@v4
         with:
           name: hybrid-music-bitchord-primary-${{ github.run_number }}
           path: artifact/*
