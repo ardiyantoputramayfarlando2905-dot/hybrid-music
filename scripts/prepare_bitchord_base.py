@@ -381,11 +381,56 @@ def main() -> int:
     source = updater.read_text(encoding="utf-8")
     source = replace_once(
         source,
-        'private const val RELEASE_REPO = "TeamBitChord/BitChord"',
-        f'private const val RELEASE_REPO = "{RELEASE_REPO}"',
-        "Hybrid Music updater repository",
+        '.url(if (isTv) recentReleasesUrl(repo) else latestReleaseUrl(repo))',
+        '.url(recentReleasesUrl(repo))',
+        "Hybrid Music updater release endpoint",
     )
-    updater.write_text(source, encoding="utf-8")
+    source = replace_once(
+        source,
+        """            if (isTv) {
+                findTvUpdate(parsed as? JsonArray ?: return@runCatching null, abis, prefix)
+            } else {
+                val release = parsed as? JsonObject ?: return@runCatching null
+                val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull ?: return@runCatching null
+                Candidate(release, tag.removePrefix("v"), selectUpdateApk(release, abis, prefix))
+            }
+""",
+        """            val releases = parsed as? JsonArray ?: return@runCatching null
+            if (isTv) {
+                findTvUpdate(releases, abis, prefix)
+            } else {
+                findPhoneUpdate(releases, abis, prefix)
+            }
+""",
+        "Hybrid Music prerelease-aware updater selection",
+    )
+    val findTvAnchor = """    internal fun findTvUpdate(
+        releases: JsonArray,
+        supportedAbis: List<String>,
+        prefix: String,
+    ): Candidate? {
+"""
+    val findPhoneFunction = """    internal fun findPhoneUpdate(
+        releases: JsonArray,
+        supportedAbis: List<String>,
+        prefix: String,
+    ): Candidate? {
+        for (release in releases.filterIsInstance<JsonObject>()) {
+            if (release["draft"]?.jsonPrimitive?.contentOrNull == "true") continue
+            val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull ?: continue
+            val asset = selectUpdateApk(release, supportedAbis, prefix) ?: continue
+            return Candidate(release, tag.removePrefix("v"), asset)
+        }
+        return null
+    }
+
+"""
+    source = replace_once(
+        source,
+        findTvAnchor,
+        findPhoneFunction + findTvAnchor,
+        "Hybrid Music prerelease-aware updater helper",
+    )
 
     print("PASS: BitChord is prepared as the Hybrid Music Android application base.")
     print(f"PASS: applicationId={APPLICATION_ID}; version={VERSION_NAME} ({VERSION_CODE}).")
