@@ -57,9 +57,9 @@ The baseline CI workflow uses a temporary key. Its APK cannot update an installa
 
 ## 5. Publish only after the candidate passes
 
-Run the manual workflow again on `main`, using the next version and a versionCode higher than the latest public release. Choose `publish`, confirm the real-device test, and keep `prerelease` enabled unless a stable release is explicitly intended.
+Run the manual workflow on `main`, using a version and versionCode higher than the latest public release. Choose `publish` and confirm that the exact build was tested on a real Android device. Leave `prerelease` disabled for a stable public release; enable it only for a beta/pre-release.
 
-The release workflow reads `integration/feature-map.json`. If `release_ready` or `data_migration_verified` is false, a publish request is downgraded to a permanently signed candidate artifact and no public GitHub Release is created.
+The release workflow reads `integration/feature-map.json`. Public publishing remains fail-closed unless both `release_ready` and `data_migration_verified` are true and their maintainer-confirmed device-test record is present. The workflow also requires the explicit device-test confirmation input.
 
 The workflow publishes APK variants, the source archive, checksums, build details and license notices. Ordinary pushes and pull requests never publish a release.
 

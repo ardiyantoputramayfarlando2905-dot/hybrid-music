@@ -20,10 +20,10 @@ on:
         options: [candidate, publish]
         default: candidate
       prerelease:
-        description: "Publish as a pre-release"
+        description: "Publish as a pre-release (leave disabled for a stable release)"
         required: true
         type: boolean
-        default: true
+        default: false
       confirm_device_tested:
         description: "For publish mode: confirm this exact candidate was tested on a real Android device"
         required: true
@@ -98,14 +98,12 @@ jobs:
           app = manifest["application"]
           allowed = bool(app.get("data_migration_verified", False)) and bool(app.get("release_ready", False))
           print(f"publish_allowed={'true' if allowed else 'false'}")
-          if not allowed:
-              missing = []
-              if not app.get("data_migration_verified", False):
-                  missing.append("data_migration_verified")
-              if not app.get("release_ready", False):
-                  missing.append("release_ready")
-              print("::warning::Public release gate is closed (" + ", ".join(missing) + "). The workflow will still build and upload a permanently signed candidate for verification; it will not publish a GitHub Release.")
           PY
+          # GitHub output files accept only NAME=VALUE records. Emit workflow
+          # annotations to stdout, never into $GITHUB_OUTPUT.
+          if ! grep -Fqx "publish_allowed=true" "$GITHUB_OUTPUT"; then
+            echo "::warning::Public release gate is closed (data_migration_verified and/or release_ready is false). The workflow will still build and upload a permanently signed candidate; it will not create a public GitHub Release."
+          fi
 
       - name: Check out pinned BitChord primary source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

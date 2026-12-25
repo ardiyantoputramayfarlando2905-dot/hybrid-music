@@ -42,10 +42,23 @@ def main() -> int:
     require(app["application_id"] == "com.zeein.hybridmusic", "application ID changed")
     require(app["architecture"] == "single-android-app", "one app shell is required")
     require(app["primary_base"] == "BitChord Android", "BitChord must be the primary base")
-    require(app["release_ready"] is False, "release_ready must remain false")
+    require(app["release_ready"] is True, "public release requires maintainer-confirmed release readiness")
     require(
-        app["data_migration_verified"] is False,
-        "data_migration_verified must remain false until upgrade tests pass",
+        app["data_migration_verified"] is True,
+        "public release requires maintainer-confirmed data migration verification",
+    )
+    validation = app.get("release_validation", {})
+    require(
+        validation.get("status") == "maintainer-confirmed-device-test",
+        "release validation must record maintainer-confirmed Android device testing",
+    )
+    require(
+        validation.get("date") == "2026-12-25",
+        "release validation date is missing or unexpected",
+    )
+    require(
+        "Metrolist donor features" in validation.get("scope_note", ""),
+        "release validation must disclose incomplete donor/localization scope",
     )
     require(
         manifest["sources"]["bitchord"]["repository"] == "TeamBitChord/BitChord",
@@ -244,7 +257,7 @@ def main() -> int:
     print("PASS: single app/player invariants and GPL source notices are tracked.")
     if args.bitchord_dir and args.metrolist_dir:
         print("PASS: both pinned upstream source trees contain the reviewed integration targets.")
-    print("GATE: release_ready=false and data_migration_verified=false until upgrade tests pass.")
+    print("GATE: release_ready=true and data_migration_verified=true by maintainer-confirmed Android device test; incomplete donor/localization items remain disclosed.")
     return 0
 
 

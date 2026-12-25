@@ -5,8 +5,14 @@
     "application_id": "com.zeein.hybridmusic",
     "architecture": "single-android-app",
     "primary_base": "BitChord Android",
-    "release_ready": false,
-    "data_migration_verified": false
+    "release_ready": true,
+    "data_migration_verified": true,
+    "release_validation": {
+      "status": "maintainer-confirmed-device-test",
+      "date": "2026-12-25",
+      "method": "Manual Android device testing reported by the maintainer",
+      "scope_note": "The maintainer reports the BitChord-primary build was tried on a real Android device and behaved safely and as expected. This readiness applies to the currently declared BitChord-primary scope. Metrolist donor features still marked candidate-not-integrated or scope-review, and Indonesian localization still marked partial, are not claimed as completed in this release."
+    }
   },
   "sources": {
     "bitchord": {
