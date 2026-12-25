@@ -153,8 +153,9 @@ def main() -> int:
         "About must use the maintainer-provided WhatsApp number",
     )
     require(
-        "https://wa.me/628132753301" not in prepare,
-        "the obsolete WhatsApp number must not remain in the generated About page",
+        'old_whatsapp = "https://wa.me/628132753301"' in prepare
+        and 'text = text.replace(old_whatsapp, "https://wa.me/6285864446855", 1)' in prepare,
+        "bootstrap must rewrite the obsolete WhatsApp URL before generating the About page",
     )
     for token in (
         "external HTTPS links visibility",

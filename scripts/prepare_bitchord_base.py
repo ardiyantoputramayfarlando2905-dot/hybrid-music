@@ -46,6 +46,8 @@ def main() -> int:
     if text.count(old_whatsapp) != 1:
         raise SystemExit("bootstrap: expected one legacy WhatsApp URL in the pinned About implementation")
     text = text.replace(old_whatsapp, "https://wa.me/6285864446855", 1)
+    if old_whatsapp in text:
+        raise SystemExit("bootstrap: legacy WhatsApp URL remained after rewriting the generated About implementation")
 
     # Android 11+ hides external app handlers from PackageManager unless the
     # app declares the queried intent. Without this, About's resolveActivity()
