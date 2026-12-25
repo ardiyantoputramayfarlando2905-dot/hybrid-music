@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
-sdkmanager --install "platforms;android-37" "build-tools;35.0.0" "ndk;27.0.12077973" "cmake;3.22.1"
+sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "cmake;3.22.1" "ndk;30.0.16248370"
+# API 37.0 is published under android-37.0; AGP resolves compileSdk=37 as android-37.
+ln -sfn "$ANDROID_HOME/platforms/android-37.0" "$ANDROID_HOME/platforms/android-37"
 python3 scripts/prepare_bitchord_base.py upstream/bitchord
 cd upstream/bitchord
 chmod +x ./gradlew
