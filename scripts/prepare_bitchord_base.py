@@ -134,13 +134,21 @@ def main() -> int:
         'resValue("string", "app_name", "Hybrid Music Dev")',
         "development app label",
     )
-    source = replace_once(
-        source,
-        "    buildFeatures {\n        compose = true\n        buildConfig = true\n    }\n",
-        "    buildFeatures {\n        compose = true\n        buildConfig = true\n        // AGP 9 disables resValues by default; the dev flavor declares app_name.\n        resValues = true\n    }\n",
-        "AGP 9 resource values for development flavor",
-    )
     app_gradle.write_text(source, encoding="utf-8")
+
+    # AGP 9 disables custom generated resource values unless each Android app
+    # module opts in. The app, TV and Wear OS flavors all call resValue().
+    for relative in ("app/build.gradle.kts", "tv/build.gradle.kts", "wearos/build.gradle.kts"):
+        module_gradle = root / relative
+        module_source = module_gradle.read_text(encoding="utf-8")
+        if "resValues = true" not in module_source:
+            module_source = replace_once(
+                module_source,
+                "    buildFeatures {\n        compose = true\n        buildConfig = true\n    }\n",
+                "    buildFeatures {\n        compose = true\n        buildConfig = true\n        resValues = true\n    }\n",
+                f"{relative}: AGP 9 custom resource values",
+            )
+            module_gradle.write_text(module_source, encoding="utf-8")
 
     patch_branding(
         [
