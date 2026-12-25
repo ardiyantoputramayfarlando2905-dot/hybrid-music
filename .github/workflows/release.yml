@@ -7,12 +7,12 @@ on:
         description: "Hybrid Music version without v (example: 3.1.0)"
         required: true
         type: string
-        default: "3.1.0"
+        default: "4.0.0"
       version_code:
         description: "Android versionCode; must be higher than the installed Hybrid Music version"
         required: true
         type: number
-        default: 158
+        default: 159
       release_mode:
         description: "Build a signed candidate first, or publish after device testing"
         required: true
@@ -69,8 +69,8 @@ jobs:
             echo "::error::Invalid release_version."
             exit 1
           fi
-          if [[ ! "$VERSION_CODE" =~ ^[0-9]+$ ]] || (( VERSION_CODE < 158 )); then
-            echo "::error::version_code must be at least 158 and increase for every later update."
+          if [[ ! "$VERSION_CODE" =~ ^[0-9]+$ ]] || (( VERSION_CODE < 159 )); then
+            echo "::error::version_code must be at least 159 and greater than the latest published APK."
             exit 1
           fi
           if [[ "$RELEASE_MODE" == "publish" && "$CONFIRM_DEVICE_TESTED" != "true" ]]; then
@@ -84,19 +84,27 @@ jobs:
             fi
           done
 
-      - name: Enforce data-migration and release-readiness gate
+      - name: Evaluate data-migration and release-readiness gate
+        id: release_gate
         if: inputs.release_mode == 'publish'
+        shell: bash
         run: |
-          python3 - <<'PY'
+          set -euo pipefail
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json
           from pathlib import Path
 
           manifest = json.loads(Path("integration/feature-map.json").read_text(encoding="utf-8"))
           app = manifest["application"]
-          if not app.get("data_migration_verified", False):
-              raise SystemExit("Publishing blocked: data_migration_verified is false.")
-          if not app.get("release_ready", False):
-              raise SystemExit("Publishing blocked: release_ready is false.")
+          allowed = bool(app.get("data_migration_verified", False)) and bool(app.get("release_ready", False))
+          print(f"publish_allowed={'true' if allowed else 'false'}")
+          if not allowed:
+              missing = []
+              if not app.get("data_migration_verified", False):
+                  missing.append("data_migration_verified")
+              if not app.get("release_ready", False):
+                  missing.append("release_ready")
+              print("::warning::Public release gate is closed (" + ", ".join(missing) + "). The workflow will still build and upload a permanently signed candidate for verification; it will not publish a GitHub Release.")
           PY
 
       - name: Check out pinned BitChord primary source
@@ -146,6 +154,27 @@ jobs:
       - name: Prepare BitChord as Hybrid Music
         run: python3 scripts/prepare_bitchord_base.py upstream/bitchord
 
+      - name: Verify and refresh Gradle 9.8.1 wrapper
+        working-directory: upstream/bitchord
+        env:
+          GRADLE_VERSION: "9.8.1"
+          GRADLE_SHA256: "dce76f55f8e251a3a1f130eb120f30b3d271de2b76c9b0729d316b5a1b6dc01f"
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew wrapper \
+            --gradle-version="$GRADLE_VERSION" \
+            --distribution-type=bin \
+            --gradle-distribution-sha256-sum="$GRADLE_SHA256"
+          ./gradlew wrapper \
+            --gradle-version="$GRADLE_VERSION" \
+            --distribution-type=bin \
+            --gradle-distribution-sha256-sum="$GRADLE_SHA256"
+          ./gradlew --version | tee "$RUNNER_TEMP/hybrid-music-gradle-version.txt"
+          grep -F "Gradle $GRADLE_VERSION" "$RUNNER_TEMP/hybrid-music-gradle-version.txt"
+          grep -F "distributionSha256Sum=$GRADLE_SHA256" gradle/wrapper/gradle-wrapper.properties
+
       - name: Load permanent release signing key
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
@@ -168,6 +197,81 @@ jobs:
             echo "keyAlias=$RELEASE_KEY_ALIAS"
             echo "keyPassword=$RELEASE_KEY_PASSWORD"
           } > upstream/bitchord/keystore.properties
+
+      - name: Verify permanent signing key against the previous Hybrid Music release
+        env:
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION_CODE: ${{ inputs.version_code }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          signing_key="$RUNNER_TEMP/hybrid-music-release.p12"
+          test -s "$signing_key" || {
+            echo "::error::Permanent release keystore was not loaded."
+            exit 1
+          }
+
+          previous_tag="$(gh api "repos/$GH_REPO/releases?per_page=50" --jq '[.[] | select(.draft == false)][0].tag_name')"
+          if [[ -z "$previous_tag" || "$previous_tag" == "null" ]]; then
+            echo "::error::Could not find a previous published Hybrid Music release to verify the signing certificate."
+            exit 1
+          fi
+
+          previous_asset="Hybrid-Music-$previous_tag.apk"
+          previous_dir="$RUNNER_TEMP/hybrid-music-previous-release"
+          mkdir -p "$previous_dir"
+          gh release download "$previous_tag" \
+            --repo "$GH_REPO" \
+            --pattern "$previous_asset" \
+            --dir "$previous_dir"
+          previous_apk="$previous_dir/$previous_asset"
+          test -s "$previous_apk" || {
+            echo "::error::Previous release APK not found: $previous_asset"
+            exit 1
+          }
+
+          apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$apksigner" && test -x "$aapt"
+
+          previous_badging="$("$aapt" dump badging "$previous_apk")"
+          grep -F "package: name='com.zeein.hybridmusic'" <<< "$previous_badging"
+          previous_version_code="$(grep -o "versionCode='[0-9]*'" <<< "$previous_badging" | head -n 1 | cut -d"'" -f2)"
+          if [[ -z "$previous_version_code" ]] || (( VERSION_CODE <= previous_version_code )); then
+            echo "::error::version_code ($VERSION_CODE) must be greater than the previous release ($previous_version_code)."
+            exit 1
+          fi
+
+          previous_fingerprint="$("$apksigner" verify --verbose --print-certs "$previous_apk" \
+            | sed -n 's/.*certificate SHA-256 digest: *//p' \
+            | head -n 1 | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          current_fingerprint="$(keytool -exportcert \
+            -keystore "$signing_key" \
+            -storepass "$RELEASE_KEYSTORE_PASSWORD" \
+            -alias "$RELEASE_KEY_ALIAS" \
+            | sha256sum | awk '{print toupper($1)}')"
+
+          if [[ -z "$previous_fingerprint" || -z "$current_fingerprint" ]]; then
+            echo "::error::Could not read the release signing certificate fingerprint."
+            exit 1
+          fi
+          if [[ "$current_fingerprint" != "$previous_fingerprint" ]]; then
+            echo "::error::The configured keystore does not match the certificate used by $previous_tag."
+            echo "::error::Restore the original Hybrid Music release keystore and its Actions secrets. Do not rotate the key."
+            exit 1
+          fi
+
+          {
+            echo "Previous release: $previous_tag"
+            echo "Application ID: com.zeein.hybridmusic"
+            echo "Signing certificate SHA-256: $current_fingerprint"
+            echo "Permanent signing key matches the previous public release."
+          } > "$RUNNER_TEMP/hybrid-music-signing-certificate.txt"
+          echo "::notice::Permanent keystore matches $previous_tag (certificate SHA-256 verified)."
+          echo "::notice::New versionCode $VERSION_CODE is greater than $previous_version_code."
 
       - name: Set release version and versionCode
         env:
@@ -199,7 +303,13 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x ./gradlew
-          ./gradlew :app:testProdDebugUnitTest :app:assembleProdRelease \
+          ./gradlew \
+            :shared:jvmTest \
+            :sharedUi:jvmTest \
+            :app:testProdDebugUnitTest \
+            :app:assembleProdRelease \
+            :tv:assembleProdRelease \
+            :wearos:assembleProdRelease \
             --no-daemon --max-workers=2 --stacktrace
 
       - name: Verify APKs and prepare the source archive
@@ -251,6 +361,7 @@ jobs:
             docs integration scripts dsdDecoder .github upstream/bitchord upstream/metrolist
 
           cp LICENSE SOURCE.md THIRD-PARTY-NOTICES.md release-assets/
+          cp "$RUNNER_TEMP/hybrid-music-signing-certificate.txt" release-assets/
           (
             cd release-assets
             sha256sum *.apk "Hybrid-Music-Source-v$RELEASE_VERSION.tar.gz" > SHA256SUMS
@@ -260,13 +371,14 @@ jobs:
             echo "Version code: $VERSION_CODE"
             echo "Application ID: com.zeein.hybridmusic"
             echo "Primary base: BitChord 1.12"
+            echo "Build toolchain: Gradle 9.8.1; AGP 9.4.1; Kotlin 2.5.0; Compose Multiplatform 1.12.1"
             echo "Metrolist: pinned feature donor; unique ports remain tracked in the feature ledger."
             echo "Commit: $GITHUB_SHA"
             echo "Signing: permanent Hybrid Music release keystore"
           } > release-assets/BUILD-INFO.txt
 
       - name: Upload signed candidate for device testing
-        if: inputs.release_mode == 'candidate'
+        if: inputs.release_mode == 'candidate' || steps.release_gate.outputs.publish_allowed != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: hybrid-music-release-candidate-v${{ inputs.release_version }}
@@ -275,7 +387,7 @@ jobs:
           retention-days: 14
 
       - name: Create GitHub Release and upload assets
-        if: inputs.release_mode == 'publish'
+        if: inputs.release_mode == 'publish' && steps.release_gate.outputs.publish_allowed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -298,6 +410,7 @@ jobs:
           - BitChord 1.12 is the Android app, UI/UX, navigation, playback and queue foundation.
           - Hybrid Music keeps its existing application ID and its permanent release signature.
           - Standard BitChord presentation is the default; BitChord Glass is optional.
+          - Build toolchain: Gradle 9.8.1, AGP 9.4.1, Kotlin 2.5.0 and Compose Multiplatform 1.12.1.
 
           ## Metrolist feature donor
           Metrolist is pinned as a donor source. Unique DLNA/F-Cast/Sonos, Shazam, broad playlist-import and backup-compatibility ports are only available after they are integrated and tested.
@@ -326,6 +439,7 @@ jobs:
             release-assets/LICENSE
             release-assets/SOURCE.md
             release-assets/THIRD-PARTY-NOTICES.md
+            release-assets/hybrid-music-signing-certificate.txt
             --target "$GITHUB_SHA"
             --title "HYBRID-MUSIC $RELEASE_VERSION"
             --notes-file "$RUNNER_TEMP/release-notes.md"
@@ -336,7 +450,7 @@ jobs:
           gh release create "${args[@]}"
 
       - name: Verify published GitHub Release and assets
-        if: inputs.release_mode == 'publish'
+        if: inputs.release_mode == 'publish' && steps.release_gate.outputs.publish_allowed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

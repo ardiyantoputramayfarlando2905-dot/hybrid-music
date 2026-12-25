@@ -103,6 +103,7 @@ def main() -> int:
         "README.md",
         "docs/INTEGRATION.md",
         "scripts/prepare_bitchord_base.py",
+        "scripts/upgrade_bitchord_toolchain.py",
         "scripts/patch_indonesian_localization.py",
         ".github/workflows/baseline.yml",
         ".github/workflows/release.yml",
@@ -126,9 +127,32 @@ def main() -> int:
         "hybrid_ui_mode",
         "SettingsCategory.ABOUT",
         "patch_indonesian_localization.py",
+        "upgrade_bitchord_toolchain.py",
         "for locale_dir in sorted(app_res.glob(\"values-*\")):",
     ):
         require(token in prepare, f"BitChord preparation patch lacks {token}")
+
+    toolchain = (ROOT / "scripts/upgrade_bitchord_toolchain.py").read_text(encoding="utf-8")
+    for token in (
+        'GRADLE_VERSION = "9.8.1"',
+        'AGP_VERSION = "9.4.1"',
+        'KOTLIN_VERSION = "2.5.0"',
+        'COMPOSE_VERSION = "1.12.1"',
+        'id("com.android.kotlin.multiplatform.library")',
+        "androidLibrary",
+        "distributionSha256Sum",
+    ):
+        require(token in toolchain, f"toolchain migration is missing {token}")
+
+    release_workflow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+    for token in (
+        "id: release_gate",
+        "previous_fingerprint",
+        "current_fingerprint",
+        "steps.release_gate.outputs.publish_allowed != 'true'",
+        "steps.release_gate.outputs.publish_allowed == 'true'",
+    ):
+        require(token in release_workflow, f"release workflow safety check missing {token}")
 
     if args.bitchord_dir:
         base = args.bitchord_dir.resolve()
@@ -138,6 +162,11 @@ def main() -> int:
                 "settings.gradle.kts",
                 "build.gradle.kts",
                 "gradlew",
+                "gradle/wrapper/gradle-wrapper.properties",
+                "shared/build.gradle.kts",
+                "sharedUi/build.gradle.kts",
+                "tv/build.gradle.kts",
+                "wearos/build.gradle.kts",
                 "app/build.gradle.kts",
                 "app/src/main/AndroidManifest.xml",
                 "app/src/main/java/com/music/bitchord/MainActivity.kt",
