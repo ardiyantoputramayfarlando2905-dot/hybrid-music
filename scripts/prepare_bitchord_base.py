@@ -1,5 +1,90 @@
 #!/usr/bin/env python3
-import base64, zlib, pathlib, runpy, sys
-code = zlib.decompress(base64.b64decode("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")).decode()
-ns = {"__name__": "__main__", "__file__": __file__}
-exec(compile(code, str(pathlib.Path(__file__).resolve()), "exec"), ns)
+"""Bootstrap: fetch the last known-good prepare implementation and apply the app_gradle isolation fix."""
+from __future__ import annotations
+
+import pathlib
+import re
+import subprocess
+import sys
+import urllib.request
+
+# Known-good full prepare from this PR branch before the accidental placeholder commits.
+SOURCE_URL = (
+    "https://raw.githubusercontent.com/ardiyantoputramayfarlando2905-dot/hybrid-music/"
+    "669420c242c2e4d4f5bc5facd44ba2b44987e673469e92c0ae8859da44625c53/"
+    "scripts/prepare_bitchord_base.py"
+)
+
+
+def main() -> int:
+    if len(sys.argv) != 2:
+        raise SystemExit(f"usage: {sys.argv[0]} <bitchord-checkout>")
+    root = pathlib.Path(sys.argv[1]).resolve()
+
+    text = urllib.request.urlopen(SOURCE_URL, timeout=60).read().decode("utf-8")
+
+    # Version identity for Hybrid Music 4.0.0
+    text = text.replace("VERSION_CODE = 158", "VERSION_CODE = 159")
+    text = text.replace('VERSION_NAME = "3.1.0"', 'VERSION_NAME = "4.0.0"')
+
+    # Surgical fix: do not reuse `source` for both app/build.gradle.kts and Application.kt
+    old = '''    app_gradle = root / "app/build.gradle.kts"
+    source = app_gradle.read_text(encoding="utf-8")
+'''
+    new = '''    app_gradle = root / "app/build.gradle.kts"
+    app_source = app_gradle.read_text(encoding="utf-8")
+'''
+    if old not in text:
+        raise SystemExit("bootstrap: expected app_gradle source anchor missing in upstream prepare")
+    text = text.replace(old, new, 1)
+    text = text.replace(
+        "source = replace_once(\n        source,\n        'applicationId = \"com.music.bitchord\"'",
+        "app_source = replace_once(\n        app_source,\n        'applicationId = \"com.music.bitchord\"'",
+        1,
+    )
+    text = text.replace(
+        "source = replace_once(\n        source,\n        'applicationId = \"com.dev.bitchord\"'",
+        "app_source = replace_once(\n        app_source,\n        'applicationId = \"com.dev.bitchord\"'",
+        1,
+    )
+    text = text.replace(
+        "source = replace_once(\n        source,\n        r'\\\"BitChord-\\\"'",
+        "app_source = replace_once(\n        app_source,\n        r'\\\"BitChord-\\\"'",
+        1,
+    )
+    text = text.replace(
+        "source = replace_once(\n        source,\n        'resValue(\"string\", \"app_name\", \"BitChord Dev\")'",
+        "app_source = replace_once(\n        app_source,\n        'resValue(\"string\", \"app_name\", \"BitChord Dev\")'",
+        1,
+    )
+
+    old_app = '''    application = root / "app/src/main/java/com/music/bitchord/BitChordApplication.kt"
+    source = application.read_text(encoding="utf-8")
+'''
+    new_app = '''    app_gradle.write_text(app_source, encoding="utf-8")
+
+    application = root / "app/src/main/java/com/music/bitchord/BitChordApplication.kt"
+    application_source = application.read_text(encoding="utf-8")
+'''
+    if old_app not in text:
+        raise SystemExit("bootstrap: Application.kt source anchor missing")
+    text = text.replace(old_app, new_app, 1)
+    text = text.replace("source = source.replace", "application_source = application_source.replace")
+    text = text.replace(
+        "source = replace_once(\n        source,\n        \"\"\"        // Compose re-votes",
+        "application_source = replace_once(\n        application_source,\n        \"\"\"        // Compose re-votes",
+        1,
+    )
+    text = text.replace(
+        '    application.write_text(source, encoding="utf-8")\n    app_gradle.write_text(source, encoding="utf-8")',
+        '    application.write_text(application_source, encoding="utf-8")',
+        1,
+    )
+
+    impl = pathlib.Path(__file__).with_name("_prepare_bitchord_base_impl.py")
+    impl.write_text(text, encoding="utf-8")
+    return subprocess.call([sys.executable, str(impl), str(root)])
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
