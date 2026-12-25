@@ -174,6 +174,16 @@ def main() -> int:
     )
     tv_gradle.write_text(source, encoding="utf-8")
 
+    wear_gradle = root / "wearos/build.gradle.kts"
+    source = wear_gradle.read_text(encoding="utf-8")
+    source = replace_once(
+        source,
+        'getByName("main") { java.srcDir("protocol") }',
+        'getByName("main") { kotlin.directories += "protocol" }',
+        "Wear OS shared phone-watch Kotlin protocol source root",
+    )
+    wear_gradle.write_text(source, encoding="utf-8")
+
     # Keep the Android Compose anchor and Linux desktop graph aligned with the
     # stable CMP release containing the Kotlin 2.5 compatibility fix. Windows
     # deliberately stays on 1.10.3 because of its pinned Haze/Skiko runtime.
@@ -253,6 +263,11 @@ def main() -> int:
                 'kotlin.directories += "../app/src/main/java"',
                 'kotlin.directories += "../app/src/debug/java"',
             ),
+        ),
+        (
+            "wearos/build.gradle.kts",
+            wear_source,
+            ('kotlin.directories += "protocol"',),
         ),
         (
             "shared/build.gradle.kts",

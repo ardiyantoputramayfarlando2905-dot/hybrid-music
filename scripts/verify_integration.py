@@ -146,6 +146,7 @@ def main() -> int:
         'kotlin.directories += "../wearos/protocol"',
         'kotlin.directories += "../app/src/main/java"',
         'kotlin.directories += "../app/src/debug/java"',
+        'kotlin.directories += "protocol"',
     ):
         require(token in toolchain, f"toolchain migration is missing {token}")
 
