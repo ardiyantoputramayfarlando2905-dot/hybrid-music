@@ -148,6 +148,21 @@ def main() -> int:
     ):
         require(token in prepare, f"BitChord preparation patch lacks {token}")
 
+    require(
+        "https://wa.me/6285864446855" in prepare,
+        "About must use the maintainer-provided WhatsApp number",
+    )
+    require(
+        "https://wa.me/628132753301" not in prepare,
+        "the obsolete WhatsApp number must not remain in the generated About page",
+    )
+    for token in (
+        "external HTTPS links visibility",
+        "android.intent.action.VIEW",
+        'android:scheme="https"',
+    ):
+        require(token in prepare, f"About external-link visibility patch lacks {token}")
+
     toolchain = (ROOT / "scripts/upgrade_bitchord_toolchain.py").read_text(encoding="utf-8")
     for token in (
         'GRADLE_VERSION = "9.8.1"',

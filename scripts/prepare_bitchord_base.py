@@ -42,6 +42,34 @@ def main() -> int:
 
     text = urllib.request.urlopen(SOURCE_URL, timeout=60).read().decode("utf-8")
 
+    old_whatsapp = "https://wa.me/628132753301"
+    if text.count(old_whatsapp) != 1:
+        raise SystemExit("bootstrap: expected one legacy WhatsApp URL in the pinned About implementation")
+    text = text.replace(old_whatsapp, "https://wa.me/6285864446855", 1)
+
+    # Android 11+ hides external app handlers from PackageManager unless the
+    # app declares the queried intent. Without this, About's resolveActivity()
+    # check can fail silently and tapping a link appears to do nothing.
+    manifest = root / "app/src/main/AndroidManifest.xml"
+    manifest_source = manifest.read_text(encoding="utf-8")
+    old_queries = """    <queries>
+        <provider android:authorities="androidx.car.app.connection" />
+    </queries>"""
+    new_queries = """    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+        <provider android:authorities="androidx.car.app.connection" />
+    </queries>"""
+    manifest_source = replace_once(
+        manifest_source,
+        old_queries,
+        new_queries,
+        "external HTTPS links visibility",
+    )
+    manifest.write_text(manifest_source, encoding="utf-8")
+
     # Version identity for Hybrid Music 4.0.0
     text = text.replace("VERSION_CODE = 158", f"VERSION_CODE = {VERSION_CODE}")
     text = text.replace('VERSION_NAME = "3.1.0"', f'VERSION_NAME = "{VERSION_NAME}"')

@@ -34,7 +34,7 @@ The app keeps the existing application ID so an update can use the same permanen
 
 Developed and maintained by **Putra Mayfarlando Ardiyanto**.
 
-- **WhatsApp:** https://wa.me/628132753301
+- **WhatsApp:** https://wa.me/6285864446855
 - **WhatsApp Channel:** https://whatsapp.com/channel/0029VbDXay93mFY9Aupwqg0O
 - **WhatsApp Group:** https://chat.whatsapp.com/LYQPjhyIRtM2hRM9gGmlWj?s=cl&p=a&iam=2
 - **Telegram:** https://t.me/its_kaeldraven
