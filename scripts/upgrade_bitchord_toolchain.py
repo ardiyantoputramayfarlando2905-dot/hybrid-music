@@ -46,7 +46,7 @@ def patch_kmp_library(root: Path, relative: str, namespace: str, old_android_blo
 """
     new_target = f"""    androidLibrary {{
         namespace = "{namespace}"
-        compileSdk = 36
+        compileSdk = 37
         minSdk = 26
         compilerOptions {{
             jvmTarget.set(JvmTarget.JVM_17)
@@ -276,7 +276,7 @@ def main() -> int:
                 'id("com.android.kotlin.multiplatform.library")',
                 "androidLibrary {",
                 'namespace = "com.music.bitchord.shared"',
-                "compileSdk = 36",
+                "compileSdk = 37",
                 "minSdk = 26",
             ),
         ),
@@ -287,6 +287,7 @@ def main() -> int:
                 'id("com.android.kotlin.multiplatform.library")',
                 "androidLibrary {",
                 'namespace = "com.music.bitchord.sharedui"',
+                "compileSdk = 37",
                 'val cmp = "1.12.1"',
                 'else "1.12.1"',
             ),

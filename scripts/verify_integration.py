@@ -147,6 +147,7 @@ def main() -> int:
         'kotlin.directories += "../app/src/main/java"',
         'kotlin.directories += "../app/src/debug/java"',
         'kotlin.directories += "protocol"',
+        'compileSdk = 37',
     ):
         require(token in toolchain, f"toolchain migration is missing {token}")
 
