@@ -163,13 +163,13 @@ def main() -> int:
     source = replace_once(
         source,
         'java.srcDir("../app/src/main/java")',
-        'kotlin.directories += "../app/src/main/java"',
+        'java.srcDir("../app/src/main/java"); kotlin.directories += "../app/src/main/java"',
         "TV shared phone Kotlin source root",
     )
     source = replace_once(
         source,
         'java.srcDir("../app/src/debug/java")',
-        'kotlin.directories += "../app/src/debug/java"',
+        'java.srcDir("../app/src/debug/java"); kotlin.directories += "../app/src/debug/java"',
         "TV shared debug Kotlin source root",
     )
     tv_gradle.write_text(source, encoding="utf-8")
@@ -229,6 +229,16 @@ def main() -> int:
             raise SystemExit("Could not find the stale AGP 8.2 compileSdk suppression")
         gradle_properties.write_text(source, encoding="utf-8")
 
+    # The TV module compiles the phone's shared Java and Kotlin sources.
+    # Keep Java roots registered: FFmpeg's renderer/library are vendored Java
+    # classes, while PlaybackService and the remaining shared app are Kotlin.
+    for relative in (
+        "app/src/main/java/androidx/media3/decoder/ffmpeg/FfmpegAudioRenderer.java",
+        "app/src/main/java/androidx/media3/decoder/ffmpeg/FfmpegLibrary.java",
+    ):
+        if not (root / relative).is_file():
+            raise SystemExit(f"Required vendored FFmpeg Java source is missing: {relative}")
+
     # Fail closed if an upstream refresh changes the expected plugin topology.
     final_root = root_build.read_text(encoding="utf-8")
     app_source = (root / "app/build.gradle.kts").read_text(encoding="utf-8")
@@ -260,8 +270,8 @@ def main() -> int:
             "tv/build.gradle.kts",
             tv_source,
             (
-                'kotlin.directories += "../app/src/main/java"',
-                'kotlin.directories += "../app/src/debug/java"',
+                'java.srcDir("../app/src/main/java"); kotlin.directories += "../app/src/main/java"',
+                'java.srcDir("../app/src/debug/java"); kotlin.directories += "../app/src/debug/java"',
             ),
         ),
         (
