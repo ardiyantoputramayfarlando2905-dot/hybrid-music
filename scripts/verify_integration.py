@@ -163,6 +163,12 @@ def main() -> int:
         'android:scheme="https"',
     ):
         require(token in prepare, f"About external-link visibility patch lacks {token}")
+    require(
+        "manifest_source.count(old_queries) != 1" in prepare
+        and "manifest_source.replace(old_queries, new_queries, 1)" in prepare
+        and "manifest_source = replace_once(" not in prepare,
+        "bootstrap manifest patch must not call helpers outside its own scope",
+    )
 
     toolchain = (ROOT / "scripts/upgrade_bitchord_toolchain.py").read_text(encoding="utf-8")
     for token in (

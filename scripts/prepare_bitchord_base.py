@@ -64,12 +64,11 @@ def main() -> int:
         </intent>
         <provider android:authorities="androidx.car.app.connection" />
     </queries>"""
-    manifest_source = replace_once(
-        manifest_source,
-        old_queries,
-        new_queries,
-        "external HTTPS links visibility",
-    )
+    if manifest_source.count(old_queries) != 1:
+        raise SystemExit(
+            "bootstrap: expected one Android <queries> block for external HTTPS link visibility"
+        )
+    manifest_source = manifest_source.replace(old_queries, new_queries, 1)
     manifest.write_text(manifest_source, encoding="utf-8")
 
     # Version identity for Hybrid Music 4.0.0
