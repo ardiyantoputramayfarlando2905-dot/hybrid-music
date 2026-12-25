@@ -124,8 +124,8 @@ def main() -> int:
     )
     source = replace_once(
         source,
-        '"BitChord-"',
-        '"Hybrid-Music-"',
+        r'\"BitChord-\"',
+        r'\"Hybrid-Music-\"',
         "APK updater asset prefix",
     )
     source = replace_once(
