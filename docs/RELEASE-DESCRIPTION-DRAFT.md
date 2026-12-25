@@ -1,29 +1,30 @@
 # HYBRID-MUSIC — GitHub Release Description (Draft)
 
-> **DRAFT ONLY — NOT PUBLISHED.** This is a copy-ready description template. The public Release must be created by the manual `Publish Hybrid Music Release` workflow after permanent signing secrets are configured and the same source commit/version has passed real-device testing. Never attach the baseline workflow artifact: it is signed with a temporary CI key.
+> **DRAFT ONLY — NOT PUBLISHED.** The public Release must be created by the manual workflow after permanent signing, data-migration verification and real-device testing. Never attach an artifact signed with a temporary CI key.
 
 ## About
 
 HYBRID-MUSIC is a single-application Android music player developed and maintained by **Putra Mayfarlando Ardiyanto**.
 
-The project uses the Metrolist FOSS application shell and playback stack, with selected BitChord capabilities integrated into the same application. It is designed to keep one app, one primary playback service, one media session, and one queue.
+The Android application is based on the BitChord 1.12 app shell, UI/UX, navigation and playback architecture. Metrolist is a pinned feature donor only; its independent app shell and playback service are not bundled.
 
-## Included
+## Included in the migration candidate
 
-- Hybrid Music application identity and About screen with official developer and community contacts.
-- DSD decoder integration for DSF/DFF audio and DST-compressed DFF (DSD64), using the existing Metrolist extractor and playback-service pipeline.
-- One FOSS Android application package.
-- Source archive, license notices, build information, and SHA-256 checksums.
+- Hybrid Music application identity and **Tentang Hybrid Music** page with official developer and community contacts.
+- BitChord's native Android UI, component hierarchy, navigation, player, queue, MediaSession and settings as the primary foundation.
+- Standard BitChord display mode by default, with optional BitChord Glass presentation when supported.
+- Indonesian Android and shared Compose resource updates for the identified English fallback strings.
+- Source archive, GPL notices, build information and SHA-256 checksums.
 
-**Validation note:** The release workflow runs DSD decoder unit tests and verifies the APK archive, permanent signature, alignment, package identity, and required native libraries. Real-device playback testing is required before publication.
+**Validation note:** The CI workflow runs BitChord app unit tests and verifies APK archive integrity, signature, alignment, package identity and launcher label. Real-device testing is still required for data migration, playback, output devices and both display modes.
 
-## Not included / limitations
+## Metrolist feature donor status
 
-The following BitChord feature candidates are not yet integrated and must not be advertised as available:
-- AutoMix / beat-matched loop mixing
-- Bit-perfect USB exclusive output
-- Karaoke / vocal processing
-- Alternative high-resolution source and add-on systems
+Metrolist source is pinned for potential ports. Shazam recognition, DLNA/F-Cast/Sonos casting, broad playlist import and backup compatibility are not advertised as integrated until each feature is ported to BitChord and tested.
+
+## Compatibility and data
+
+The app keeps the existing application ID so an update can use the same permanent signing key. The internal database, preferences and cache models differ between the two upstream applications. **Do not install this candidate over an existing user installation until upgrade/data migration is verified.**
 
 ## Official developer and community information
 

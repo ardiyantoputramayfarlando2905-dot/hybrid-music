@@ -1,38 +1,42 @@
 # Source and attribution
 
-Hybrid Music combines work derived from the following GPL-3.0 projects. Their original authors and contributors retain their respective copyrights.
+Hybrid Music is built from two GPL-3.0 Android music-player projects. **BitChord is the sole application base**; Metrolist is a pinned donor for selected features that are not already provided by BitChord.
 
-## Metrolist
-
-- Upstream: https://github.com/MetrolistGroup/Metrolist
-- Pinned source commit: `73aa21a0c40b58cd248aaaccd2338f1deb96ad26`
-- License: GNU GPL v3.0
-- Selected base: Android FOSS product flavor (`:androidApp:assembleFossRelease`)
-- The FOSS build is a flavor of the same Metrolist codebase, not a separate application to bundle.
-
-## BitChord
+## Primary application base — BitChord
 
 - Upstream: https://github.com/TeamBitChord/BitChord
-- Pinned source tag: `v1.11.1`
-- Tag commit: `99f43f42ae37dedf3f5f021b1ede437662198f7b`
+- Pinned source commit: `7709344e7a1210945693155a7d61649e04b7bb0e` (BitChord 1.12)
 - License: GNU GPL v3.0
-- Selected source material: only capabilities that are not already provided by the canonical Metrolist implementation, subject to a source-level port and tests.
+- Application module: `:app`
+- Installed application ID after Hybrid Music preparation: `com.zeein.hybridmusic`
+- Source namespace intentionally remains `com.music.bitchord` for the upstream source's generated Android `R` and `BuildConfig` references.
+- Hybrid Music uses BitChord's UI, Compose screens, navigation, playback service, MediaSession, queue, local library, downloads and playback controller as its foundation.
 
-## Community build references
+## Feature donor — Metrolist
 
-- Metrolist community-build configuration: https://github.com/ardiyantoputramayfarlando2905-dot/metrolist
-- BitChord community-build configuration: https://github.com/ardiyantoputramayfarlando2905-dot/bitchord
+- Upstream: https://github.com/MetrolistGroup/Metrolist
+- Pinned source commit: `b3a0193e94ffef7a6ddfdfdb2ad561d581999a6f`
+- License: GNU GPL v3.0
+- Metrolist is not included as a Gradle application/module. Its independent `:shared` module and Android application are not merged with BitChord's modules because both projects own incompatible application shells, dependency graphs and module names.
+- Candidate donor systems include Shazam recognition, DLNA/F-Cast/Sonos casting, broad playlist import, Metrolist backup compatibility and selected music-video/lyrics behavior. Each is tracked in `integration/feature-map.json` and must be ported to BitChord's interfaces before being called integrated.
 
-Those repositories contain community build scripts and workflows. They are not treated as separate application modules in Hybrid Music.
+## Hybrid Music application identity
 
-## Integrated BitChord source
+- Display name: **Hybrid Music**
+- Application ID: `com.zeein.hybridmusic`
+- Production version baseline: `3.1.0`, versionCode `158`
+- The Android namespace stays upstream-compatible; the application ID, launcher name, updater repository and release asset prefix are adapted by `scripts/prepare_bitchord_base.py`.
+- Release updates are checked from this repository: https://github.com/ardiyantoputramayfarlando2905-dot/hybrid-music
 
-The first integrated BitChord capability is the DSD playback module from the pinned `v1.11.1` source: `app/src/main/java/com/music/bitchord/playback/dsd/` and `app/src/main/cpp/dsd/`. Its package and JNI library names are adapted for Hybrid Music. The DST decoder retains its separate LGPL-2.1-or-later license and original notices. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+## UI identity and presentation modes
 
-## Compliance requirements
+- Default: native BitChord layout and component hierarchy, rebranded as Hybrid Music.
+- Optional mode: BitChord Glass treatment, selectable in Settings → Appearance. Its rendering is gated by Android support; the standard BitChord presentation remains available as the low-overhead fallback.
+- Auvalys/Auralys is a visual inspiration reference only. No proprietary source code, artwork, or assets are copied.
 
-- Preserve upstream copyright, author, and contributor notices.
-- Preserve GPL-3.0 and supply the complete corresponding source for every published APK.
-- Preserve notices for bundled native libraries, ONNX models, fonts, and other third-party assets; their individual licenses may differ from the main application license.
-- Mark community modifications and record the exact upstream revisions used for every build.
-- Do not imply endorsement by MetrolistGroup, BitChord, YouTube, or Google.
+## Licensing and source delivery
+
+- Preserve the upstream GPL-3.0 license files, copyright notices and contributor credits.
+- Preserve notices for separately licensed native libraries, models, fonts and other third-party assets.
+- Every public APK must be accompanied by the corresponding source archive and third-party notices.
+- Do not imply endorsement by MetrolistGroup, TeamBitChord, YouTube or Google.
