@@ -134,6 +134,25 @@ def main() -> int:
         'resValue("string", "app_name", "Hybrid Music Dev")',
         "development app label",
     )
+    application = root / "app/src/main/java/com/music/bitchord/BitChordApplication.kt"
+    source = application.read_text(encoding="utf-8")
+    source = source.replace("import androidx.compose.ui.ComposeUiFlags\n", "")
+    source = source.replace("import androidx.compose.ui.ExperimentalComposeUiApi\n", "")
+    source = source.replace("    @kotlin.OptIn(ExperimentalComposeUiApi::class)\n", "")
+    source = replace_once(
+        source,
+        """        // Compose re-votes the window's frame rate from dispatchDraw on every
+        // frame (API 35+), and Samsung's View logs each vote together with a
+        // stack walk of its caller: measured on an S22, 8,000 lines in two
+        // minutes, two stack traces built on the main thread per frame. The app
+        // asks for its refresh rate itself (MainActivity.applyPerformanceMode),
+        // so those votes buy nothing — and they kept resetting that request.
+        ComposeUiFlags.isAdaptiveRefreshRateEnabled = false
+""",
+        "        // AndroidX Compose UI no longer exposes the adaptive refresh-rate flag.\n",
+        "removed ComposeUiFlags API",
+    )
+    application.write_text(source, encoding="utf-8")
     app_gradle.write_text(source, encoding="utf-8")
 
     # AGP 9 disables custom generated resource values unless each Android app
