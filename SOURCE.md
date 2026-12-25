@@ -5,27 +5,27 @@ Hybrid Music is built from two GPL-3.0 Android music-player projects. **BitChord
 ## Primary application base — BitChord
 
 - Upstream: https://github.com/TeamBitChord/BitChord
-- Pinned source commit: \`7709344e7a1210945693155a7d61649e04b7bb0e\` (BitChord 1.12)
+- Pinned source commit: `7709344e7a1210945693155a7d61649e04b7bb0e` (BitChord 1.12)
 - License: GNU GPL v3.0
-- Application module: \`:app\`
-- Installed application ID after Hybrid Music preparation: \`com.zeein.hybridmusic\`
-- Source namespace intentionally remains \`com.music.bitchord\` for the upstream source's generated Android \`R\` and \`BuildConfig\` references.
+- Application module: `:app`
+- Installed application ID after Hybrid Music preparation: `com.zeein.hybridmusic`
+- Source namespace intentionally remains `com.music.bitchord` for the upstream source's generated Android `R` and `BuildConfig` references.
 - Hybrid Music uses BitChord's UI, Compose screens, navigation, playback service, MediaSession, queue, local library, downloads and playback controller as its foundation.
 
 ## Feature donor — Metrolist
 
 - Upstream: https://github.com/MetrolistGroup/Metrolist
-- Pinned source commit: \`b3a0193e94ffef7a6ddfdfdb2ad561d581999a6f\`
+- Pinned source commit: `b3a0193e94ffef7a6ddfdfdb2ad561d581999a6f`
 - License: GNU GPL v3.0
-- Metrolist is not included as a Gradle application/module. Its independent \`:shared\` module and Android application are not merged with BitChord's modules because both projects own incompatible application shells, dependency graphs and module names.
-- Candidate donor systems include Shazam recognition, DLNA/F-Cast/Sonos casting, broad playlist import, Metrolist backup compatibility and selected music-video/lyrics behavior. Each is tracked in \`integration/feature-map.json\` and must be ported to BitChord's interfaces before being called integrated.
+- Metrolist is not included as a Gradle application/module. Its independent `:shared` module and Android application are not merged with BitChord's modules because both projects own incompatible application shells, dependency graphs and module names.
+- Candidate donor systems include Shazam recognition, DLNA/F-Cast/Sonos casting, broad playlist import, Metrolist backup compatibility and selected music-video/lyrics behavior. Each is tracked in `integration/feature-map.json` and must be ported to BitChord's interfaces before being called integrated.
 
 ## Hybrid Music application identity
 
 - Display name: **Hybrid Music**
-- Application ID: \`com.zeein.hybridmusic\`
-- Production version baseline: \`3.1.0\`, versionCode \`158\`
-- The Android namespace stays upstream-compatible; the application ID, launcher name, updater repository and release asset prefix are adapted by \`scripts/prepare_bitchord_base.py\`.
+- Application ID: `com.zeein.hybridmusic`
+- Production version baseline: `3.1.0`, versionCode `158`
+- The Android namespace stays upstream-compatible; the application ID, launcher name, updater repository and release asset prefix are adapted by `scripts/prepare_bitchord_base.py`.
 - Release updates are checked from this repository: https://github.com/ardiyantoputramayfarlando2905-dot/hybrid-music
 
 ## UI identity and presentation modes

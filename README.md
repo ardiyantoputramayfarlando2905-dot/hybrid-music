@@ -8,7 +8,7 @@
 
 The Android application is built from BitChord's Android app module. BitChord owns the default UI/UX, screen composition, navigation, playback service, MediaSession, queue, local library, download pipeline and playback lifecycle.
 
-The installed application ID remains \`com.zeein.hybridmusic\` so a future release can update the existing Hybrid Music package when signed with the same permanent key. The source namespace stays \`com.music.bitchord\` to avoid breaking upstream source imports.
+The installed application ID remains `com.zeein.hybridmusic` so a future release can update the existing Hybrid Music package when signed with the same permanent key. The source namespace stays `com.music.bitchord` to avoid breaking upstream source imports.
 
 ## Display options
 

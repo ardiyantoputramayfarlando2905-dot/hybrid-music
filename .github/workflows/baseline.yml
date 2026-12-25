@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: hybrid-music-bitchord-baseline-\${{ github.ref }}
+  group: hybrid-music-bitchord-baseline-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -130,7 +130,7 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
           apks=(upstream/bitchord/app/build/outputs/apk/prod/release/*.apk)
-          if [[ \${#apks[@]} -lt 1 ]]; then
+          if [[ ${#apks[@]} -lt 1 ]]; then
             echo "Expected production Hybrid Music APKs." >&2
             exit 1
           fi
@@ -139,7 +139,7 @@ jobs:
           aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           test -x "$apksigner" && test -x "$zipalign" && test -x "$aapt"
           mkdir -p artifact/apks
-          for apk in "\${apks[@]}"; do
+          for apk in "${apks[@]}"; do
             unzip -t "$apk" >/dev/null
             "$apksigner" verify --verbose --print-certs "$apk"
             "$zipalign" -c -v 4 "$apk"
@@ -162,7 +162,7 @@ jobs:
       - name: Upload BitChord-primary integration artifact
         uses: actions/upload-artifact@v4
         with:
-          name: hybrid-music-bitchord-primary-\${{ github.run_number }}
+          name: hybrid-music-bitchord-primary-${{ github.run_number }}
           path: artifact/*
           if-no-files-found: error
           retention-days: 14

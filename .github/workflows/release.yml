@@ -44,11 +44,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 110
     env:
-      RELEASE_VERSION: \${{ inputs.release_version }}
-      VERSION_CODE: \${{ inputs.version_code }}
-      RELEASE_MODE: \${{ inputs.release_mode }}
-      PRERELEASE: \${{ inputs.prerelease }}
-      CONFIRM_DEVICE_TESTED: \${{ inputs.confirm_device_tested }}
+      RELEASE_VERSION: ${{ inputs.release_version }}
+      VERSION_CODE: ${{ inputs.version_code }}
+      RELEASE_MODE: ${{ inputs.release_mode }}
+      PRERELEASE: ${{ inputs.prerelease }}
+      CONFIRM_DEVICE_TESTED: ${{ inputs.confirm_device_tested }}
 
     steps:
       - name: Check out Hybrid Music
@@ -58,10 +58,10 @@ jobs:
 
       - name: Validate release inputs and signing secrets
         env:
-          RELEASE_KEYSTORE_BASE64: \${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-          RELEASE_KEYSTORE_PASSWORD: \${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: \${{ secrets.RELEASE_KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD: \${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         shell: bash
         run: |
           set -euo pipefail
@@ -78,7 +78,7 @@ jobs:
             exit 1
           fi
           for secret_name in RELEASE_KEYSTORE_BASE64 RELEASE_KEYSTORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD; do
-            if [[ -z "\${!secret_name:-}" ]]; then
+            if [[ -z "${!secret_name:-}" ]]; then
               echo "::error::Missing Actions secret: $secret_name. See docs/RELEASE-SETUP.md."
               exit 1
             fi
@@ -146,10 +146,10 @@ jobs:
 
       - name: Load permanent release signing key
         env:
-          RELEASE_KEYSTORE_BASE64: \${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-          RELEASE_KEYSTORE_PASSWORD: \${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: \${{ secrets.RELEASE_KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD: \${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         shell: bash
         run: |
           set -euo pipefail
@@ -169,8 +169,8 @@ jobs:
 
       - name: Set release version and versionCode
         env:
-          RELEASE_VERSION: \${{ inputs.release_version }}
-          VERSION_CODE: \${{ inputs.version_code }}
+          RELEASE_VERSION: ${{ inputs.release_version }}
+          VERSION_CODE: ${{ inputs.version_code }}
         run: |
           python3 - <<'PY'
           import os
@@ -202,14 +202,14 @@ jobs:
 
       - name: Verify APKs and prepare the source archive
         env:
-          RELEASE_VERSION: \${{ inputs.release_version }}
-          VERSION_CODE: \${{ inputs.version_code }}
+          RELEASE_VERSION: ${{ inputs.release_version }}
+          VERSION_CODE: ${{ inputs.version_code }}
         shell: bash
         run: |
           set -euo pipefail
           shopt -s nullglob
           apks=(upstream/bitchord/app/build/outputs/apk/prod/release/*.apk)
-          if [[ \${#apks[@]} -lt 1 ]]; then
+          if [[ ${#apks[@]} -lt 1 ]]; then
             echo "::error::No production APKs were generated."
             exit 1
           fi
@@ -219,14 +219,14 @@ jobs:
           test -x "$apksigner" && test -x "$zipalign" && test -x "$aapt"
 
           mkdir -p release-assets
-          for source_apk in "\${apks[@]}"; do
+          for source_apk in "${apks[@]}"; do
             name="$(basename "$source_apk")"
             case "$name" in
               *universal*) asset="Hybrid-Music-v$RELEASE_VERSION.apk" ;;
-              *armeabi-v7a*) asset="Hybrid-Music-v\${RELEASE_VERSION}_armeabi-v7a.apk" ;;
-              *arm64-v8a*) asset="Hybrid-Music-v\${RELEASE_VERSION}_arm64-v8a.apk" ;;
-              *x86_64*) asset="Hybrid-Music-v\${RELEASE_VERSION}_x86_64.apk" ;;
-              *x86*) asset="Hybrid-Music-v\${RELEASE_VERSION}_x86.apk" ;;
+              *armeabi-v7a*) asset="Hybrid-Music-v${RELEASE_VERSION}_armeabi-v7a.apk" ;;
+              *arm64-v8a*) asset="Hybrid-Music-v${RELEASE_VERSION}_arm64-v8a.apk" ;;
+              *x86_64*) asset="Hybrid-Music-v${RELEASE_VERSION}_x86_64.apk" ;;
+              *x86*) asset="Hybrid-Music-v${RELEASE_VERSION}_x86.apk" ;;
               *) echo "::error::Unrecognized APK output name: $name"; exit 1 ;;
             esac
             cp "$source_apk" "release-assets/$asset"
@@ -267,7 +267,7 @@ jobs:
         if: inputs.release_mode == 'candidate'
         uses: actions/upload-artifact@v4
         with:
-          name: hybrid-music-release-candidate-v\${{ inputs.release_version }}
+          name: hybrid-music-release-candidate-v${{ inputs.release_version }}
           path: release-assets/*
           if-no-files-found: error
           retention-days: 14
@@ -275,10 +275,10 @@ jobs:
       - name: Create GitHub Release and upload assets
         if: inputs.release_mode == 'publish'
         env:
-          GH_TOKEN: \${{ github.token }}
-          GH_REPO: \${{ github.repository }}
-          RELEASE_VERSION: \${{ inputs.release_version }}
-          PRERELEASE: \${{ inputs.prerelease }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_VERSION: ${{ inputs.release_version }}
+          PRERELEASE: ${{ inputs.prerelease }}
         shell: bash
         run: |
           set -euo pipefail
@@ -331,14 +331,14 @@ jobs:
           if [[ "$PRERELEASE" == "true" ]]; then
             args+=(--prerelease)
           fi
-          gh release create "\${args[@]}"
+          gh release create "${args[@]}"
 
       - name: Verify published GitHub Release and assets
         if: inputs.release_mode == 'publish'
         env:
-          GH_TOKEN: \${{ github.token }}
-          GH_REPO: \${{ github.repository }}
-          RELEASE_VERSION: \${{ inputs.release_version }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_VERSION: ${{ inputs.release_version }}
         run: |
           set -euo pipefail
           gh release view "v$RELEASE_VERSION" --json tagName,name,url,isPrerelease,assets

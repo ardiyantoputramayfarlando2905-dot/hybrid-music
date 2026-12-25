@@ -5,7 +5,7 @@
 **BitChord is the primary Android application base.** Metrolist is a feature donor only; it is not compiled or bundled as a second application.
 
 Runtime invariants:
-- one installed application ID: \`com.zeein.hybridmusic\`;
+- one installed application ID: `com.zeein.hybridmusic`;
 - one BitChord application shell and navigation graph;
 - one playback service, MediaSession, queue, cache and persistence owner;
 - one audio output pipeline;
@@ -60,11 +60,11 @@ The Android resource layer and Compose Multiplatform resource layer both require
 
 A BitChord base switch changes database, preferences and cache implementations. Keeping the same application ID alone does not prove existing Metrolist-based Hybrid Music user data is migrated. Before public release, test an upgrade install with the permanent signing key and verify import of playlists, likes, listening history, settings and backups. Old database files must not be deleted as part of migration.
 
-The feature map therefore keeps both \`release_ready\` and \`data_migration_verified\` false. The manual publishing workflow refuses to publish until both are explicitly verified.
+The feature map therefore keeps both `release_ready` and `data_migration_verified` false. The manual publishing workflow refuses to publish until both are explicitly verified.
 
 ## Release gates
 
-\`release_ready\` remains \`false\` until:
+`release_ready` remains `false` until:
 1. pinned-source audit, Android unit tests and APK build pass;
 2. existing Hybrid Music user-data migration is tested on an upgrade install;
 3. playback, downloads, lyrics, casting, DSD, USB output and both visual modes pass real-device tests;
