@@ -404,13 +404,13 @@ def main() -> int:
 """,
         "Hybrid Music prerelease-aware updater selection",
     )
-    val findTvAnchor = """    internal fun findTvUpdate(
+    find_tv_anchor = """    internal fun findTvUpdate(
         releases: JsonArray,
         supportedAbis: List<String>,
         prefix: String,
     ): Candidate? {
 """
-    val findPhoneFunction = """    internal fun findPhoneUpdate(
+    find_phone_function = """    internal fun findPhoneUpdate(
         releases: JsonArray,
         supportedAbis: List<String>,
         prefix: String,
@@ -425,6 +425,12 @@ def main() -> int:
     }
 
 """
+    source = replace_once(
+        source,
+        find_tv_anchor,
+        find_phone_function + find_tv_anchor,
+        "Hybrid Music prerelease-aware updater helper",
+    )
     source = replace_once(
         source,
         findTvAnchor,
