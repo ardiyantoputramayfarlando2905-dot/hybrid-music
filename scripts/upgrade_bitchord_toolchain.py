@@ -221,21 +221,85 @@ def main() -> int:
 
     # Fail closed if an upstream refresh changes the expected plugin topology.
     final_root = root_build.read_text(encoding="utf-8")
-    require_tokens = (
-        'id("com.android.application") version "9.4.1" apply false',
-        'id("com.android.kotlin.multiplatform.library") version "9.4.1" apply false',
-        'id("org.jetbrains.kotlin.multiplatform") version "2.5.0" apply false',
-        'id("org.jetbrains.kotlin.plugin.compose") version "2.5.0" apply false',
-        'id("org.jetbrains.compose") version "1.12.1" apply false',
-        'kotlin.directories += "../wearos/protocol"',
-        'kotlin.directories += "../app/src/main/java"',
-        'kotlin.directories += "../app/src/debug/java"',
+    app_source = (root / "app/build.gradle.kts").read_text(encoding="utf-8")
+    tv_source = (root / "tv/build.gradle.kts").read_text(encoding="utf-8")
+    wear_source = (root / "wearos/build.gradle.kts").read_text(encoding="utf-8")
+    shared_source = (root / "shared/build.gradle.kts").read_text(encoding="utf-8")
+    shared_ui_source = (root / "sharedUi/build.gradle.kts").read_text(encoding="utf-8")
+
+    required_by_file = (
+        (
+            "root build.gradle.kts",
+            final_root,
+            (
+                'id("com.android.application") version "9.4.1" apply false',
+                'id("com.android.kotlin.multiplatform.library") version "9.4.1" apply false',
+                'id("org.jetbrains.kotlin.multiplatform") version "2.5.0" apply false',
+                'id("org.jetbrains.kotlin.jvm") version "2.5.0" apply false',
+                'id("org.jetbrains.kotlin.plugin.compose") version "2.5.0" apply false',
+                'id("org.jetbrains.kotlin.plugin.serialization") version "2.5.0" apply false',
+                'id("org.jetbrains.compose") version "1.12.1" apply false',
+            ),
+        ),
+        (
+            "app/build.gradle.kts",
+            app_source,
+            ('kotlin.directories += "../wearos/protocol"',),
+        ),
+        (
+            "tv/build.gradle.kts",
+            tv_source,
+            (
+                'kotlin.directories += "../app/src/main/java"',
+                'kotlin.directories += "../app/src/debug/java"',
+            ),
+        ),
+        (
+            "shared/build.gradle.kts",
+            shared_source,
+            (
+                'id("com.android.kotlin.multiplatform.library")',
+                "androidLibrary {",
+                'namespace = "com.music.bitchord.shared"',
+                "compileSdk = 36",
+                "minSdk = 26",
+            ),
+        ),
+        (
+            "sharedUi/build.gradle.kts",
+            shared_ui_source,
+            (
+                'id("com.android.kotlin.multiplatform.library")',
+                "androidLibrary {",
+                'namespace = "com.music.bitchord.sharedui"',
+                'val cmp = "1.12.1"',
+                'else "1.12.1"',
+            ),
+        ),
     )
-    for token in require_tokens:
-        if token not in final_root:
-            raise SystemExit(f"Toolchain verification failed; missing {token}")
-    if "com.android.tools:r8:8.13.23" in final_root or 'id("org.jetbrains.kotlin.android")' in final_root:
-        raise SystemExit("A stale R8 override or Kotlin Android plugin remains in the root build")
+    for label, content, required_tokens in required_by_file:
+        for token in required_tokens:
+            if token not in content:
+                raise SystemExit(
+                    f"Toolchain verification failed in {label}; missing {token}"
+                )
+
+    android_module_sources = {
+        "app/build.gradle.kts": app_source,
+        "tv/build.gradle.kts": tv_source,
+        "wearos/build.gradle.kts": wear_source,
+    }
+    for label, content in android_module_sources.items():
+        if 'id("org.jetbrains.kotlin.android")' in content:
+            raise SystemExit(
+                f"Legacy org.jetbrains.kotlin.android plugin remains in {label}"
+            )
+
+    all_build_scripts = "\\n".join(
+        (final_root, app_source, tv_source, wear_source, shared_source, shared_ui_source)
+    )
+    if "com.android.tools:r8:8.13.23" in all_build_scripts:
+        raise SystemExit("A stale standalone R8 override remains in the Gradle build scripts")
     wrapper_text = wrapper.read_text(encoding="utf-8")
     if f"gradle-{GRADLE_VERSION}-bin.zip" not in wrapper_text or GRADLE_SHA256 not in wrapper_text:
         raise SystemExit("Gradle wrapper version/checksum verification failed")
