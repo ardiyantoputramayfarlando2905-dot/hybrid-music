@@ -1,86 +1,61 @@
 # Hybrid Music Release Setup
 
-This guide prepares the first public/pre-release build. Do not send signing passwords, the keystore file, or its Base64 contents in chat.
+Hybrid Music already has published Android releases. **Use the exact same permanent signing keystore that signed the existing v1.0.0–v3.0.0 APKs. Never generate a replacement keystore for an update.** A different key will prevent Android from installing the new app over an existing Hybrid Music installation.
 
-## 1. Create a permanent Android signing keystore
+Do not send signing passwords, the keystore file, or its Base64 contents in chat.
 
-Create a PKCS12 keystore using a trusted JDK installation:
+## 1. Reuse the existing release key
 
-```bash
-keytool -genkeypair -v \
-  -storetype PKCS12 \
-  -keystore hybrid-music-release.p12 \
-  -alias hybrid-music \
-  -keyalg RSA -keysize 2048 -validity 10000
-```
+If the repository's four release Actions secrets are already configured, keep them unchanged. The BitChord-primary release workflow reads the same secret names as the previous Hybrid Music release workflow:
 
-Choose strong passwords and store them safely. Keep at least one offline backup of `hybrid-music-release.p12`. If this keystore is lost, future APKs cannot update an installation signed with it.
+- \`RELEASE_KEYSTORE_BASE64\`
+- \`RELEASE_KEYSTORE_PASSWORD\`
+- \`RELEASE_KEY_ALIAS\`
+- \`RELEASE_KEY_PASSWORD\`
 
-Do not commit the keystore to the repository and do not upload it as a public Release asset.
+If the old secrets are missing, restore them only from the original keystore backup and its saved passwords. Do not create a new key as a workaround.
 
-## 2. Convert the keystore to Base64
+The key must match the signing certificate recorded in the existing GitHub release APKs. The public certificate fingerprint is available in each release's \`APK-SIGNATURE.txt\`; compare it locally using the original keystore before running the candidate workflow.
 
-Linux/macOS:
+## 2. Verify or restore repository Actions secrets
 
-```bash
-base64 < hybrid-music-release.p12 | tr -d '\n'
-```
+Open [Hybrid Music Actions secrets](https://github.com/ardiyantoputramayfarlando2905-dot/hybrid-music/settings/secrets/actions).
 
-Windows PowerShell:
-
-```powershell
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("hybrid-music-release.p12"))
-```
-
-Copy the resulting Base64 value locally. Do not paste it into an issue, pull request, README, or chat.
-
-## 3. Add four repository Actions secrets
-
-Open **Settings → Secrets and variables → Actions → New repository secret**:
-
-https://github.com/ardiyantoputramayfarlando2905-dot/hybrid-music/settings/secrets/actions
-
-Create these exact secret names:
-
-| Secret name | Value |
+| Secret | Value |
 |---|---|
-| `RELEASE_KEYSTORE_BASE64` | Entire Base64 output from step 2 |
-| `RELEASE_KEYSTORE_PASSWORD` | Keystore password |
-| `RELEASE_KEY_ALIAS` | `hybrid-music` (or the alias you chose) |
-| `RELEASE_KEY_PASSWORD` | Password for that key |
+| \`RELEASE_KEYSTORE_BASE64\` | Base64 of the original Hybrid Music release keystore |
+| \`RELEASE_KEYSTORE_PASSWORD\` | Original keystore password |
+| \`RELEASE_KEY_ALIAS\` | Original release key alias |
+| \`RELEASE_KEY_PASSWORD\` | Original private-key password |
 
-The workflow reads these secrets only during the release build. They are not written into the source tree or release assets.
+Keep an offline backup of the original keystore. Losing it prevents future APKs from updating current installations.
 
-## 4. Build and test a signed candidate first
+## 3. Build a signed migration candidate
 
-After this workflow file is merged into `main` and the four secrets are configured:
+After the BitChord-primary changes are merged to \`main\`:
 
-1. Open the repository **Actions** tab.
-2. Select **Publish Hybrid Music Release** and press **Run workflow** on branch `main`.
-3. Choose `candidate` for `release_mode`.
-4. Enter a version such as `1.0.0` and Android `versionCode` `158` for the first release.
-5. Start the workflow. It builds and verifies the APK, then uploads a temporary Actions artifact for 14 days. It does **not** create a public Release.
-6. Download the candidate artifact from the completed run, install the APK on your Android device, and test installation, normal playback, and the DSD/DST files you intend to support.
+1. Open Actions and select **Publish Hybrid Music Release**.
+2. Run on \`main\` using \`candidate\` mode.
+3. Use version \`3.1.0\` and Android versionCode \`158\`; later builds must increase the code.
+4. Download the signed candidate artifact.
+5. Verify its signing certificate fingerprint matches the existing releases before installation.
+6. Back up important data, then test upgrade installation over the current Hybrid Music package. Check playlists, liked songs, listening history, settings, downloads and backups before accepting the migration.
 
-## 5. Publish only after testing
+The baseline CI workflow uses a temporary key. Its APK cannot update an installation signed with the permanent release key.
 
-After the candidate passed device testing:
+## 4. Publish only after the candidate passes
 
-1. Run **Publish Hybrid Music Release** again on `main`.
-2. Use the **same version name and versionCode** that you tested.
-3. Choose `publish` for `release_mode`.
-4. Tick `confirm_device_tested`.
-5. Keep `prerelease` enabled for the initial public candidate unless you explicitly intend a stable release.
-6. Start the workflow.
+Run the manual workflow again on \`main\`, using the exact version and versionCode that passed testing. Choose \`publish\`, confirm the real-device test, and keep \`prerelease\` enabled unless a stable release is explicitly intended.
 
-Publish mode rebuilds and verifies the same source commit/version, creates the GitHub Release, and uploads the APK, source archive, SHA-256 checksums, build information, and license notices using `contents: write`.
+The release workflow reads \`integration/feature-map.json\` and refuses public publishing while \`release_ready\` or \`data_migration_verified\` is false.
 
-The release workflow is manual. Normal pushes and pull requests never publish a public Release automatically.
+The workflow publishes APK variants, the source archive, checksums, build details and license notices. Ordinary pushes and pull requests never publish a release.
 
-## Safety and release notes
+## Release gates
 
-- This workflow is manual; ordinary pushes and pull requests do not publish public releases.
-- It refuses to run from a branch other than `main`.
-- It refuses to publish without the permanent signing secrets and device-test confirmation.
-- It does not use the temporary CI key from `baseline.yml`.
-- The APK is built from the pinned Metrolist and BitChord source revisions recorded in the integration workflow.
+- Do not replace the signing key.
+- Do not publish while Metrolist-to-BitChord data migration is unverified.
+- Keep the installed application ID \`com.zeein.hybridmusic\`.
+- A source file existing upstream is not proof that it works on the target device.
+- Unique Metrolist donor features must remain pending until they are ported and tested.
+- Preserve GPL-3.0 and third-party notices.

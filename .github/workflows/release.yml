@@ -4,12 +4,12 @@ on:
   workflow_dispatch:
     inputs:
       release_version:
-        description: "Release version without the v prefix (example: 1.0.0)"
+        description: "Hybrid Music version without v (example: 3.1.0)"
         required: true
         type: string
-        default: "1.0.0"
+        default: "3.1.0"
       version_code:
-        description: "Android versionCode; must be higher than the previous release"
+        description: "Android versionCode; must be higher than the installed Hybrid Music version"
         required: true
         type: number
         default: 158
@@ -17,9 +17,7 @@ on:
         description: "Build a signed candidate first, or publish after device testing"
         required: true
         type: choice
-        options:
-          - candidate
-          - publish
+        options: [candidate, publish]
         default: candidate
       prerelease:
         description: "Publish as a pre-release"
@@ -27,7 +25,7 @@ on:
         type: boolean
         default: true
       confirm_device_tested:
-        description: "For publish mode: confirm this commit/version was tested on a real Android device"
+        description: "For publish mode: confirm this exact candidate was tested on a real Android device"
         required: true
         type: boolean
         default: false
@@ -41,104 +39,117 @@ concurrency:
 
 jobs:
   build-and-publish:
-    name: Build, verify, and publish APK
+    name: Build, verify and publish Hybrid Music
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 110
     env:
-      RELEASE_VERSION: ${{ inputs.release_version }}
-      VERSION_CODE: ${{ inputs.version_code }}
-      RELEASE_MODE: ${{ inputs.release_mode }}
-      PRERELEASE: ${{ inputs.prerelease }}
-      CONFIRM_DEVICE_TESTED: ${{ inputs.confirm_device_tested }}
+      RELEASE_VERSION: \${{ inputs.release_version }}
+      VERSION_CODE: \${{ inputs.version_code }}
+      RELEASE_MODE: \${{ inputs.release_mode }}
+      PRERELEASE: \${{ inputs.prerelease }}
+      CONFIRM_DEVICE_TESTED: \${{ inputs.confirm_device_tested }}
 
     steps:
       - name: Check out Hybrid Music
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
-      - name: Validate release inputs and required secrets
+      - name: Validate release inputs and signing secrets
         env:
-          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_KEYSTORE_BASE64: \${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: \${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: \${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: \${{ secrets.RELEASE_KEY_PASSWORD }}
         shell: bash
         run: |
           set -euo pipefail
           if [[ ! "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::Invalid release_version. Use a version such as 1.0.0 (without the v prefix)."
+            echo "::error::Invalid release_version."
             exit 1
           fi
           if [[ ! "$VERSION_CODE" =~ ^[0-9]+$ ]] || (( VERSION_CODE < 158 )); then
-            echo "::error::version_code must be an integer of at least 158 and must increase for every later release."
+            echo "::error::version_code must be at least 158 and increase for every later update."
             exit 1
           fi
           if [[ "$RELEASE_MODE" == "publish" && "$CONFIRM_DEVICE_TESTED" != "true" ]]; then
-            echo "::error::Before publish mode, install and test this commit/version on a real Android device, then confirm the device-test checkbox."
-            exit 1
-          fi
-          if [[ "$RELEASE_MODE" != "candidate" && "$RELEASE_MODE" != "publish" ]]; then
-            echo "::error::Unknown release_mode. Choose candidate or publish."
+            echo "::error::Device testing must be confirmed before publish mode."
             exit 1
           fi
           for secret_name in RELEASE_KEYSTORE_BASE64 RELEASE_KEYSTORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD; do
-            if [[ -z "${!secret_name:-}" ]]; then
-              echo "::error::Missing required repository Actions secret: $secret_name. Follow docs/RELEASE-SETUP.md."
+            if [[ -z "\${!secret_name:-}" ]]; then
+              echo "::error::Missing Actions secret: $secret_name. See docs/RELEASE-SETUP.md."
               exit 1
             fi
           done
-          echo "Release inputs and required secret presence validated."
 
-      - name: Check out pinned Metrolist source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Enforce data-migration and release-readiness gate
+        if: inputs.release_mode == 'publish'
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          manifest = json.loads(Path("integration/feature-map.json").read_text(encoding="utf-8"))
+          app = manifest["application"]
+          if not app.get("data_migration_verified", False):
+              raise SystemExit("Publishing blocked: data_migration_verified is false.")
+          if not app.get("release_ready", False):
+              raise SystemExit("Publishing blocked: release_ready is false.")
+          PY
+
+      - name: Check out pinned BitChord primary source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: TeamBitChord/BitChord
+          ref: 7709344e7a1210945693155a7d61649e04b7bb0e
+          path: upstream/bitchord
+          persist-credentials: false
+
+      - name: Check out pinned Metrolist feature donor
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: MetrolistGroup/Metrolist
-          ref: 73aa21a0c40b58cd248aaaccd2338f1deb96ad26
+          ref: b3a0193e94ffef7a6ddfdfdb2ad561d581999a6f
           path: upstream/metrolist
           submodules: recursive
           persist-credentials: false
 
-      - name: Check out pinned BitChord source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          repository: TeamBitChord/BitChord
-          ref: 99f43f42ae37dedf3f5f021b1ede437662198f7b
-          path: upstream/bitchord
-          persist-credentials: false
+      - name: Audit pinned upstream source trees
+        run: |
+          python3 scripts/verify_integration.py \
+            --bitchord-dir upstream/bitchord \
+            --metrolist-dir upstream/metrolist
 
-      - name: Audit pinned sources and integration guardrails
-        run: python3 scripts/verify_integration.py --metrolist-dir upstream/metrolist --bitchord-dir upstream/bitchord
-
-      - name: Set up JDK 25
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           distribution: temurin
-          java-version: "25"
+          java-version: "17"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
 
-      - name: Install pinned Android native toolchain
+      - name: Install Android 37 and native build tools
         shell: bash
         run: |
           set -euo pipefail
-          android --sdk="$ANDROID_HOME" --no-metrics sdk install "cmake;3.22.1" < <(yes)
-          android --sdk="$ANDROID_HOME" --no-metrics sdk install "ndk;30.0.16248370" < <(yes)
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platforms;android-37" "build-tools;37.0.0" "cmake;3.22.1" "ndk;30.0.16248370"
 
-      - name: Apply Hybrid Music identity and DSD module
-        run: python3 scripts/prepare_hybrid_base.py upstream/metrolist
+      - name: Prepare BitChord as Hybrid Music
+        run: python3 scripts/prepare_bitchord_base.py upstream/bitchord
 
-      - name: Prepare permanent release signing key
+      - name: Load permanent release signing key
         env:
-          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_KEYSTORE_BASE64: \${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: \${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: \${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: \${{ secrets.RELEASE_KEY_PASSWORD }}
         shell: bash
         run: |
           set -euo pipefail
@@ -146,105 +157,117 @@ jobs:
           printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$signing_key"
           chmod 600 "$signing_key"
           test -s "$signing_key"
-          keytool -list -keystore "$signing_key" -storepass "$RELEASE_KEYSTORE_PASSWORD" -alias "$RELEASE_KEY_ALIAS" >/dev/null
+          keytool -list -keystore "$signing_key" \
+            -storepass "$RELEASE_KEYSTORE_PASSWORD" \
+            -alias "$RELEASE_KEY_ALIAS" >/dev/null
           {
-            echo "KEYSTORE_PATH=$signing_key"
-            echo "KEYSTORE_PASSWORD=$RELEASE_KEYSTORE_PASSWORD"
-            echo "KEY_ALIAS=$RELEASE_KEY_ALIAS"
-            echo "KEY_PASSWORD=$RELEASE_KEY_PASSWORD"
-          } >> "$GITHUB_ENV"
-          echo "Permanent release keystore loaded and alias verified."
+            echo "storeFile=$signing_key"
+            echo "storePassword=$RELEASE_KEYSTORE_PASSWORD"
+            echo "keyAlias=$RELEASE_KEY_ALIAS"
+            echo "keyPassword=$RELEASE_KEY_PASSWORD"
+          } > upstream/bitchord/keystore.properties
 
-      - name: Set Android version code
+      - name: Set release version and versionCode
         env:
-          VERSION_CODE: ${{ inputs.version_code }}
+          RELEASE_VERSION: \${{ inputs.release_version }}
+          VERSION_CODE: \${{ inputs.version_code }}
         run: |
           python3 - <<'PY'
           import os
+          import re
           from pathlib import Path
 
-          path = Path("upstream/metrolist/androidApp/build.gradle.kts")
+          path = Path("upstream/bitchord/build.gradle.kts")
           text = path.read_text(encoding="utf-8")
-          old = "versionCode = 157"
-          if text.count(old) != 1:
-              raise SystemExit(f"Expected exactly one versionCode anchor in {path}")
-          path.write_text(text.replace(old, f"versionCode = {os.environ['VERSION_CODE']}", 1), encoding="utf-8")
+          replacements = {
+              r'extra\["bitchordVersionCode"\]\s*=\s*\d+':
+                  f'extra["bitchordVersionCode"] = {int(os.environ["VERSION_CODE"])}',
+              r'extra\["bitchordVersionName"\]\s*=\s*"[^"]+"':
+                  f'extra["bitchordVersionName"] = "{os.environ["RELEASE_VERSION"]}"',
+          }
+          for pattern, value in replacements.items():
+              text, count = re.subn(pattern, value, text, count=1)
+              if count != 1:
+                  raise SystemExit(f"Expected one version anchor for {pattern}, found {count}")
+          path.write_text(text, encoding="utf-8")
           PY
 
-      - name: Build FOSS APK and run DSD decoder unit tests
-        working-directory: upstream/metrolist
-        env:
-          APP_VERSION: ${{ inputs.release_version }}
+      - name: Run Android unit tests and build signed production APK variants
+        working-directory: upstream/bitchord
         run: |
           set -euo pipefail
           chmod +x ./gradlew
-          ./gradlew :dsdDecoder:testDebugUnitTest :androidApp:assembleFossRelease "-PappVersion=$APP_VERSION" \
+          ./gradlew :app:testProdDebugUnitTest :app:assembleProdRelease \
             --no-daemon --max-workers=2 --stacktrace
 
-      - name: Verify APK, signer, package, native libraries, and source archive
+      - name: Verify APKs and prepare the source archive
         env:
-          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
-          VERSION_CODE: ${{ inputs.version_code }}
-          APP_VERSION: ${{ inputs.release_version }}
+          RELEASE_VERSION: \${{ inputs.release_version }}
+          VERSION_CODE: \${{ inputs.version_code }}
         shell: bash
         run: |
           set -euo pipefail
           shopt -s nullglob
-          apks=(upstream/metrolist/androidApp/build/outputs/apk/foss/release/*.apk)
-          [[ ${#apks[@]} -eq 1 ]] || {
-            echo "::error::Expected exactly one FOSS APK; found ${#apks[@]}."
+          apks=(upstream/bitchord/app/build/outputs/apk/prod/release/*.apk)
+          if [[ \${#apks[@]} -lt 1 ]]; then
+            echo "::error::No production APKs were generated."
             exit 1
-          }
-
-          mkdir -p release-assets
-          tag="v$RELEASE_VERSION"
-          apk="release-assets/Hybrid-Music-$tag.apk"
-          cp "${apks[0]}" "$apk"
-          unzip -t "$apk" >/dev/null
-
+          fi
           apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           zipalign="$(find "$ANDROID_HOME/build-tools" -type f -name zipalign | sort -V | tail -n 1)"
           aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           test -x "$apksigner" && test -x "$zipalign" && test -x "$aapt"
 
-          "$apksigner" verify --verbose --print-certs "$apk" 2>&1 | tee release-assets/APK-SIGNATURE.txt
-          "$zipalign" -c -v 4 "$apk"
-          badging="$("$aapt" dump badging "$apk")"
-          grep -F "package: name='com.zeein.hybridmusic'" <<< "$badging"
-          grep -F "versionCode='$VERSION_CODE'" <<< "$badging"
-          grep -F "versionName='$APP_VERSION'" <<< "$badging"
-          grep -F "application-label:'Hybrid Music'" <<< "$badging"
-          unzip -Z1 "$apk" | grep -F 'lib/arm64-v8a/libhybrid_dsd.so'
-          unzip -Z1 "$apk" | grep -F 'lib/arm64-v8a/libhybrid_dst.so'
+          mkdir -p release-assets
+          for source_apk in "\${apks[@]}"; do
+            name="$(basename "$source_apk")"
+            case "$name" in
+              *universal*) asset="Hybrid-Music-v$RELEASE_VERSION.apk" ;;
+              *armeabi-v7a*) asset="Hybrid-Music-v\${RELEASE_VERSION}_armeabi-v7a.apk" ;;
+              *arm64-v8a*) asset="Hybrid-Music-v\${RELEASE_VERSION}_arm64-v8a.apk" ;;
+              *x86_64*) asset="Hybrid-Music-v\${RELEASE_VERSION}_x86_64.apk" ;;
+              *x86*) asset="Hybrid-Music-v\${RELEASE_VERSION}_x86.apk" ;;
+              *) echo "::error::Unrecognized APK output name: $name"; exit 1 ;;
+            esac
+            cp "$source_apk" "release-assets/$asset"
+            unzip -t "release-assets/$asset" >/dev/null
+            "$apksigner" verify --verbose --print-certs "release-assets/$asset" \
+              2>&1 | tee -a release-assets/APK-SIGNATURE.txt
+            "$zipalign" -c -v 4 "release-assets/$asset"
+            badging="$("$aapt" dump badging "release-assets/$asset")"
+            grep -F "package: name='com.zeein.hybridmusic'" <<< "$badging"
+            grep -F "versionCode='$VERSION_CODE'" <<< "$badging"
+            grep -F "versionName='$RELEASE_VERSION'" <<< "$badging"
+            grep -F "application-label:'Hybrid Music'" <<< "$badging"
+          done
 
-          source_archive="release-assets/Hybrid-Music-Source-$tag.tar.gz"
+          source_archive="release-assets/Hybrid-Music-Source-v$RELEASE_VERSION.tar.gz"
           tar -czf "$source_archive" \
-            --exclude-vcs --exclude='*/build' --exclude='*/.gradle' --exclude='*/.idea' \
-            --exclude='*/.kotlin' --exclude='*/node_modules' --exclude='*/.DS_Store' \
-            README.md LICENSE SOURCE.md THIRD-PARTY-NOTICES.md docs integration scripts dsdDecoder .github \
-            upstream/metrolist upstream/bitchord
+            --exclude-vcs --exclude='*/build' --exclude='*/.gradle' \
+            --exclude='*/.idea' --exclude='*/.kotlin' --exclude='*/node_modules' \
+            README.md LICENSE SOURCE.md THIRD-PARTY-NOTICES.md \
+            docs integration scripts dsdDecoder .github upstream/bitchord upstream/metrolist
 
           cp LICENSE SOURCE.md THIRD-PARTY-NOTICES.md release-assets/
           (
             cd release-assets
-            sha256sum "Hybrid-Music-$tag.apk" "Hybrid-Music-Source-$tag.tar.gz" > SHA256SUMS
+            sha256sum *.apk "Hybrid-Music-Source-v$RELEASE_VERSION.tar.gz" > SHA256SUMS
           )
           {
-            echo "Release tag: $tag"
-            echo "Version name: $APP_VERSION"
+            echo "Release: v$RELEASE_VERSION"
             echo "Version code: $VERSION_CODE"
             echo "Application ID: com.zeein.hybridmusic"
+            echo "Primary base: BitChord 1.12"
+            echo "Metrolist: pinned feature donor; unique ports remain tracked in the feature ledger."
             echo "Commit: $GITHUB_SHA"
-            echo "Signing: permanent repository release keystore"
-            echo "Validation: DSD decoder unit tests, APK archive, signature, alignment, package identity, and required native libraries passed."
+            echo "Signing: permanent Hybrid Music release keystore"
           } > release-assets/BUILD-INFO.txt
 
-      - name: Upload signed release candidate for device testing
+      - name: Upload signed candidate for device testing
         if: inputs.release_mode == 'candidate'
         uses: actions/upload-artifact@v4
         with:
-          name: hybrid-music-release-candidate-v${{ inputs.release_version }}
+          name: hybrid-music-release-candidate-v\${{ inputs.release_version }}
           path: release-assets/*
           if-no-files-found: error
           retention-days: 14
@@ -252,34 +275,35 @@ jobs:
       - name: Create GitHub Release and upload assets
         if: inputs.release_mode == 'publish'
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RELEASE_VERSION: ${{ inputs.release_version }}
-          PRERELEASE: ${{ inputs.prerelease }}
+          GH_TOKEN: \${{ github.token }}
+          GH_REPO: \${{ github.repository }}
+          RELEASE_VERSION: \${{ inputs.release_version }}
+          PRERELEASE: \${{ inputs.prerelease }}
         shell: bash
         run: |
           set -euo pipefail
           tag="v$RELEASE_VERSION"
           if gh release view "$tag" >/dev/null 2>&1; then
-            echo "::error::Release $tag already exists. Choose a new version."
+            echo "::error::Release $tag already exists."
             exit 1
           fi
           cat > "$RUNNER_TEMP/release-notes.md" <<EOF
-          # HYBRID-MUSIC
+          # HYBRID-MUSIC $RELEASE_VERSION
 
-          HYBRID-MUSIC is an Android music player developed and maintained by **Putra Mayfarlando Ardiyanto**.
+          Hybrid Music is developed and maintained by **Putra Mayfarlando Ardiyanto**.
 
-          ## Included
-          - One FOSS Android application package.
-          - Switchable Metrolist Android and BitChord-inspired Apple-style visual systems, including floating navigation and a glass-inspired translucent control surface.
-          - DSD decoder integration for DSF/DFF and DST-compressed DFF (DSD64), using the existing Metrolist playback pipeline.
-          - Release APK signed with the project's permanent release key.
-          - Source archive, license notices, build information, and SHA-256 checksums.
+          ## Primary base
+          - BitChord 1.12 is the Android app, UI/UX, navigation, playback and queue foundation.
+          - Hybrid Music keeps its existing application ID and its permanent release signature.
+          - Standard BitChord presentation is the default; BitChord Glass is optional.
 
-          ## Not included yet
-          The glass treatment is translucent but does not yet include the full upstream RenderEffect/backdrop blur renderer. AutoMix, bit-perfect USB exclusive output, lossless source upgrades, karaoke/vocal processing, and alternative high-resolution source/add-on systems remain unintegrated candidates.
+          ## Metrolist feature donor
+          Metrolist is pinned as a donor source. Unique DLNA/F-Cast/Sonos, Shazam, broad playlist-import and backup-compatibility ports are only available after they are integrated and tested.
 
-          ## Official developer and community contacts
+          ## Compatibility
+          Do not install over an existing Hybrid Music copy until the tested data-migration path is confirmed. Do not clear old database files as part of an upgrade.
+
+          ## Official links
           - WhatsApp: https://wa.me/628132753301
           - WhatsApp Channel: https://whatsapp.com/channel/0029VbDXay93mFY9Aupwqg0O
           - WhatsApp Group: https://chat.whatsapp.com/LYQPjhyIRtM2hRM9gGmlWj?s=cl&p=a&iam=2
@@ -292,14 +316,14 @@ jobs:
 
           args=(
             "v$RELEASE_VERSION"
-            "release-assets/Hybrid-Music-v$RELEASE_VERSION.apk"
+            release-assets/*.apk
             "release-assets/Hybrid-Music-Source-v$RELEASE_VERSION.tar.gz"
-            "release-assets/SHA256SUMS"
-            "release-assets/BUILD-INFO.txt"
-            "release-assets/APK-SIGNATURE.txt"
-            "release-assets/LICENSE"
-            "release-assets/SOURCE.md"
-            "release-assets/THIRD-PARTY-NOTICES.md"
+            release-assets/SHA256SUMS
+            release-assets/BUILD-INFO.txt
+            release-assets/APK-SIGNATURE.txt
+            release-assets/LICENSE
+            release-assets/SOURCE.md
+            release-assets/THIRD-PARTY-NOTICES.md
             --target "$GITHUB_SHA"
             --title "HYBRID-MUSIC $RELEASE_VERSION"
             --notes-file "$RUNNER_TEMP/release-notes.md"
@@ -307,14 +331,14 @@ jobs:
           if [[ "$PRERELEASE" == "true" ]]; then
             args+=(--prerelease)
           fi
-          gh release create "${args[@]}"
+          gh release create "\${args[@]}"
 
       - name: Verify published GitHub Release and assets
         if: inputs.release_mode == 'publish'
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RELEASE_VERSION: ${{ inputs.release_version }}
+          GH_TOKEN: \${{ github.token }}
+          GH_REPO: \${{ github.repository }}
+          RELEASE_VERSION: \${{ inputs.release_version }}
         run: |
           set -euo pipefail
           gh release view "v$RELEASE_VERSION" --json tagName,name,url,isPrerelease,assets

@@ -1,23 +1,28 @@
 # Third-party notices
 
-## BitChord DSD playback integration
+## BitChord primary application base
 
-The DSD parser, DSF/DFF extractor, and DSD-to-PCM decimator are adapted from the BitChord project at:
+- Project: https://github.com/TeamBitChord/BitChord
+- Pinned source commit: \`7709344e7a1210945693155a7d61649e04b7bb0e\` (BitChord 1.12)
+- License: GNU GPL v3.0. See the upstream \`LICENSE\` file.
+- Hybrid Music retains the upstream source namespace for internal Android references while adapting the installed application ID, display name and release updater.
+- Preserve BitChord's copyright, contributor, model, font, native-library and bundled-dependency notices from the exact pinned source tree. The source archive includes the pinned upstream checkout.
 
-- https://github.com/TeamBitChord/BitChord
-- Pinned source: `v1.11.1` (`99f43f42ae37dedf3f5f021b1ede437662198f7b`)
-- Project license: GNU GPL v3.0; see the repository `LICENSE`.
+## Metrolist feature donor
 
-The original package was changed to `com.metrolist.android.playback.dsd` and the JNI library names were changed to `hybrid_dsd` and `hybrid_dst` to integrate the decoder as one library inside Hybrid Music. The original decoder behavior and source comments are retained.
+- Project: https://github.com/MetrolistGroup/Metrolist
+- Pinned donor commit: \`b3a0193e94ffef7a6ddfdfdb2ad561d581999a6f\`
+- License: GNU GPL v3.0. See the upstream \`LICENSE\` file.
+- Metrolist is not a second app in the Hybrid Music APK. Only code that is deliberately ported into BitChord may become part of the app; preserve the corresponding source attribution and any additional third-party notices.
 
-## DST decoder
+## Legacy standalone DSD port in this repository
 
-The DST decoder in `dsdDecoder/src/main/cpp/dst` derives from Peter Ross's FFmpeg DST decoder through DSD-Nexus, commit `b3f443d4c42ccf52806eb57def3b3a34805714bd`.
+The repository retains the earlier standalone DSD decoder adaptation under \`dsdDecoder/\`, based on BitChord \`v1.11.1\` commit \`99f43f42ae37dedf3f5f021b1ede437662198f7b\`. It is retained for provenance and is **not** part of the BitChord-primary APK build. The BitChord 1.12 base has its own DSD implementation.
 
-- Upstream source: https://github.com/wichers/dsd-nexus/tree/b3f443d4c42ccf52806eb57def3b3a34805714bd/libs/libdst
+The legacy DST component derives from Peter Ross's FFmpeg DST decoder through DSD-Nexus commit \`b3f443d4c42ccf52806eb57def3b3a34805714bd\`:
+
+- Source: https://github.com/wichers/dsd-nexus/tree/b3f443d4c42ccf52806eb57def3b3a34805714bd/libs/libdst
 - License: LGPL-2.1-or-later.
-- The original `COPYING.LGPL-2.1` and `NOTICE.md` are preserved in the module.
+- Its original \`COPYING.LGPL-2.1\` and \`NOTICE.md\` remain in the legacy module.
 
-The DST decoder is built as its own shared library (`libhybrid_dst.so`) so its LGPL-licensed component remains replaceable independently of the GPL application. The DSD decimator is built separately as `libhybrid_dsd.so`.
-
-No DSD playback capability is claimed on a device until the application build succeeds and the resulting APK contains both native libraries.
+No claim is made that a specific DSD/DST file plays correctly on a device until the built Hybrid Music APK has been tested with that file and output route.

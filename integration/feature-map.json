@@ -1,173 +1,175 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "application": {
     "name": "Hybrid Music",
     "application_id": "com.zeein.hybridmusic",
     "architecture": "single-android-app",
-    "primary_base": "Metrolist FOSS",
-    "release_ready": false
+    "primary_base": "BitChord Android",
+    "release_ready": false,
+    "data_migration_verified": false
   },
   "sources": {
-    "metrolist": {
-      "repository": "MetrolistGroup/Metrolist",
-      "ref": "73aa21a0c40b58cd248aaaccd2338f1deb96ad26",
-      "license": "GPL-3.0"
-    },
     "bitchord": {
       "repository": "TeamBitChord/BitChord",
-      "ref": "99f43f42ae37dedf3f5f021b1ede437662198f7b",
+      "ref": "7709344e7a1210945693155a7d61649e04b7bb0e",
+      "version": "1.12",
+      "role": "primary-android-base",
+      "license": "GPL-3.0"
+    },
+    "metrolist": {
+      "repository": "MetrolistGroup/Metrolist",
+      "ref": "b3a0193e94ffef7a6ddfdfdb2ad561d581999a6f",
+      "role": "feature-donor-only",
       "license": "GPL-3.0"
     }
   },
   "features": [
     {
       "id": "app-shell",
-      "owner": "metrolist",
+      "owner": "bitchord",
       "status": "retained",
-      "reason": "One application entry point and navigation shell."
+      "reason": "BitChord owns the Android app shell, Compose screens, navigation and component hierarchy."
     },
     {
-      "id": "dual-ui-style-selector",
-      "owner": "hybrid",
-      "status": "partial",
-      "implementation": "scripts/prepare_hybrid_base.py",
-      "reason": "The persistent selector now changes the Apple-inspired palette, typography, motion and rounded geometry, and forces floating navigation plus the modern floating mini-player. Metrolist remains the Android-native mode; some secondary screen composition is still shared."
-    },
-    {
-      "id": "playback-service",
-      "owner": "metrolist",
+      "id": "playback-service-and-mediasession",
+      "owner": "bitchord",
       "status": "retained",
-      "reason": "One playback service and MediaSession owner."
+      "reason": "Keep one playback service and MediaSession; do not package Metrolist's second player."
     },
     {
-      "id": "queue",
-      "owner": "metrolist",
+      "id": "queue-and-playback-lifecycle",
+      "owner": "bitchord",
       "status": "retained",
-      "reason": "Avoid a second queue and persistence system."
+      "reason": "BitChord is the single queue and playback lifecycle owner."
     },
     {
-      "id": "crossfade",
-      "owner": "metrolist",
-      "status": "duplicate-excluded",
-      "reason": "Both upstream projects have crossfade behavior."
+      "id": "lyrics-and-local-library",
+      "owner": "bitchord",
+      "status": "retained",
+      "reason": "Use BitChord's existing lyrics, local library and offline playback systems as canonical."
     },
     {
-      "id": "equalizer-dsp",
-      "owner": "metrolist",
-      "status": "duplicate-excluded",
-      "reason": "Use one DSP chain; port only a processor that fills a verified gap."
+      "id": "crossfade-and-equalizer",
+      "owner": "bitchord",
+      "status": "retained",
+      "reason": "Use one audio-processing chain."
     },
     {
-      "id": "lyrics",
-      "owner": "metrolist",
-      "status": "duplicate-excluded",
-      "reason": "Keep one lyric data and presentation pipeline."
-    },
-    {
-      "id": "animated-artwork",
-      "owner": "metrolist",
-      "status": "duplicate-excluded",
-      "reason": "Keep one artwork and theme pipeline."
-    },
-    {
-      "id": "offline-downloads",
-      "owner": "metrolist",
-      "status": "duplicate-excluded",
-      "reason": "Keep one downloader and offline storage format."
+      "id": "downloads-and-artwork",
+      "owner": "bitchord",
+      "status": "retained",
+      "reason": "Keep one downloader, cache and artwork pipeline."
     },
     {
       "id": "automix-loop-mixing",
       "owner": "bitchord",
-      "status": "candidate-not-integrated",
-      "reason": "Evaluate and port behind the existing playback controller."
+      "status": "retained",
+      "reason": "Included in the BitChord base; device, battery and memory behavior still require validation."
     },
     {
       "id": "bitperfect-usb-output",
       "owner": "bitchord",
-      "status": "candidate-not-integrated",
-      "reason": "Port only the Android USB exclusive output path after Media3 integration review."
+      "status": "retained",
+      "reason": "Included in the BitChord base; requires compatible USB DAC and exclusive-output tests."
     },
     {
       "id": "karaoke-vocal-processing",
       "owner": "bitchord",
-      "status": "candidate-not-integrated",
-      "reason": "Review JNI, ONNX models, model licenses, ABI coverage, and runtime memory before integration."
+      "status": "retained",
+      "reason": "Included in the BitChord base; preserve model, JNI, ABI and license checks."
     },
     {
-      "id": "hires-addon-sources",
+      "id": "lossless-source-modules",
       "owner": "bitchord",
-      "status": "candidate-not-integrated",
-      "reason": "Adapt unique providers to Metrolist source interfaces; avoid duplicate stream resolution."
+      "status": "retained",
+      "reason": "Included source modules must report actual codec, bit depth and sample rate; no invented lossless labels."
     },
     {
-      "id": "spotify-playback-integration",
+      "id": "dsd-dsf-dff-dst-playback",
       "owner": "bitchord",
-      "status": "scope-review",
-      "reason": "Metrolist Spotify import and BitChord Spotify account playback are not necessarily the same behavior."
+      "status": "retained",
+      "reason": "Use the BitChord 1.12 DSD implementation; validate actual supported files on Android devices."
     },
     {
-      "id": "discord-rich-presence",
+      "id": "cast-and-listen-together",
       "owner": "bitchord",
-      "status": "scope-review",
-      "reason": "Compare current Metrolist Discord surfaces and avoid duplicate account/presence clients."
+      "status": "retained",
+      "reason": "Keep BitChord's existing casting and Listen Together integration."
     },
     {
-      "id": "dsd-dsf-dff-playback",
-      "owner": "bitchord",
-      "status": "ported-pending-validation",
-      "implementation": "dsdDecoder/src/main/java/com/metrolist/android/playback/dsd/DsdExtractor.kt",
-      "reason": "The source port is wired to the existing extractor pipeline. Latest baseline and signed release-candidate CI passed the DSD decoder unit tests and APK package, signature, and alignment checks; real-device playback validation remains outstanding."
-    },
-    {
-      "id": "bitchord-floating-navigation",
+      "id": "display-mode-selector",
       "owner": "hybrid",
       "status": "integrated",
-      "implementation": "scripts/prepare_hybrid_base.py",
-      "reason": "BitChord mode forces floating navigation and the modern floating mini-player without adding another playback or navigation owner."
+      "implementation": "scripts/prepare_bitchord_base.py",
+      "reason": "Provides persistent BitChord standard and optional BitChord Glass presentation modes; standard remains the default."
     },
     {
-      "id": "liquid-glass-inspired-navigation",
+      "id": "hybrid-music-about-and-identity",
+      "owner": "hybrid",
+      "status": "integrated",
+      "implementation": "scripts/prepare_bitchord_base.py",
+      "reason": "Rebrands launcher, updater and settings; adds Tentang Hybrid Music with official maintainer links."
+    },
+    {
+      "id": "indonesian-localization",
       "owner": "hybrid",
       "status": "partial",
-      "implementation": "scripts/prepare_hybrid_base.py",
-      "reason": "Translucent surfaces, elevated glass-like borders and bubble selection are applied. The original BitChord Android RenderEffect/backdrop blur renderer has not been ported into shared KMP UI."
+      "implementation": "scripts/prepare_bitchord_base.py",
+      "reason": "Rebrands user-facing resource references and fixes identified English fall-through strings; remaining locale regression review is required."
     },
     {
-      "id": "about-maintainer-section",
-      "owner": "hybrid",
-      "status": "integrated",
-      "implementation": "integration/HybridMusicDeveloperSection.kt",
-      "reason": "About shows the Hybrid Music maintainer and community links without duplicating the upstream creator/lead/collaborator roster. Legal notices and the in-app license link are preserved."
-    },
-    {
-      "id": "lossless-source-quality-upgrade",
-      "owner": "bitchord",
+      "id": "metrolist-shazam-recognition",
+      "owner": "metrolist",
       "status": "candidate-not-integrated",
-      "reason": "Needs a safe stream upgrade path, cache-key isolation and verified source/codec metadata. Do not expose a lossless option before a real lossless source is available."
+      "reason": "Donor source is pinned; audio capture, permissions, lifecycle and dependencies need a BitChord-native port."
+    },
+    {
+      "id": "metrolist-dlna-fcast-sonos",
+      "owner": "metrolist",
+      "status": "candidate-not-integrated",
+      "reason": "Port discovery and device/session control to BitChord casting contracts; do not add a second playback owner."
+    },
+    {
+      "id": "metrolist-broad-playlist-import",
+      "owner": "metrolist",
+      "status": "candidate-not-integrated",
+      "reason": "Preserve import semantics for supported clients/services and test duplicates, likes and ordering."
+    },
+    {
+      "id": "metrolist-backup-compatibility",
+      "owner": "metrolist",
+      "status": "candidate-not-integrated",
+      "reason": "Map Metrolist backups to BitChord data without overwriting existing user state."
+    },
+    {
+      "id": "metrolist-additional-video-and-lyrics",
+      "owner": "metrolist",
+      "status": "scope-review",
+      "reason": "Compare against BitChord's existing video/lyrics pipeline and port only verified gaps."
     },
     {
       "id": "auvalys-inspired-chord-display",
       "owner": "hybrid",
       "status": "candidate-not-integrated",
-      "reason": "Possible synchronized chord/lyric view; requires a licensed chord provider and defined offline/cache behavior."
+      "reason": "Requires a licensed chord source and synchronized playback behavior."
     },
     {
       "id": "auvalys-inspired-ambient-mode",
       "owner": "hybrid",
       "status": "candidate-not-integrated",
-      "reason": "Possible artwork-reactive ambient presentation; not yet wired to a runtime screen."
+      "reason": "Requires battery/GPU testing and artwork-reactive rendering."
     },
     {
       "id": "auvalys-inspired-music-poster",
       "owner": "hybrid",
       "status": "candidate-not-integrated",
-      "reason": "Possible music poster/export tool; not implemented yet."
+      "reason": "Requires export design, permissions and asset licensing."
     },
     {
       "id": "auvalys-inspired-tempo-pitch-controls",
       "owner": "hybrid",
       "status": "candidate-not-integrated",
-      "reason": "Requires DSP quality, latency, battery and device compatibility validation."
+      "reason": "Requires quality, latency, battery and compatibility testing."
     }
   ]
 }
