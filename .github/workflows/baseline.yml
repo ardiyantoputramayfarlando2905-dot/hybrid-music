@@ -1,79 +1,67 @@
 name: Hybrid Music BitChord Baseline
-
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
   group: hybrid-music-bitchord-baseline-${{ github.ref }}
   cancel-in-progress: true
-
 jobs:
   source-audit:
     name: Audit BitChord base and Metrolist donor
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Check out Hybrid Music
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-
-      - name: Check out BitChord primary source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: TeamBitChord/BitChord
           ref: 7709344e7a1210945693155a7d61649e04b7bb0e
           path: upstream/bitchord
           persist-credentials: false
-
-      - name: Check out Metrolist feature donor
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: MetrolistGroup/Metrolist
           ref: b3a0193e94ffef7a6ddfdfdb2ad561d581999a6f
           path: upstream/metrolist
           submodules: recursive
           persist-credentials: false
-
-      - name: Validate pinned upstream sources and migration guardrails
-        run: |
-          python3 scripts/verify_integration.py \
-            --bitchord-dir upstream/bitchord \
-            --metrolist-dir upstream/metrolist
-
+      - run: python3 scripts/verify_integration.py --bitchord-dir upstream/bitchord --metrolist-dir upstream/metrolist
   build-bitchord-primary:
     name: Build the BitChord-primary Hybrid Music APK
     needs: source-audit
     runs-on: ubuntu-latest
     timeout-minutes: 100
     steps:
-      - name: Check out Hybrid Music
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-
-      - name: Check out pinned BitChord app base
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: TeamBitChord/BitChord
           ref: 7709344e7a1210945693155a7d61649e04b7bb0e
           path: upstream/bitchord
           persist-credentials: false
-
-      - name: Check out pinned Metrolist feature donor
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: MetrolistGroup/Metrolist
           ref: b3a0193e94ffef7a6ddfdfdb2ad561d581999a6f
           path: upstream/metrolist
           submodules: recursive
           persist-credentials: false
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           distribution: temurin
           java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: android-actions/setup-android@v3
+      - name: Build Hybrid Music
+        run: bash scripts/ci_baseline_build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hybrid-music-bitchord-primary-${{ github.run_number }}
+          path: artifact/*
+          if-no-files-found: error
+          retention-days: 14
