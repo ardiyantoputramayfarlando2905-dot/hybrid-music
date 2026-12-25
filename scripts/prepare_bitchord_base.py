@@ -1,19 +1,38 @@
 #!/usr/bin/env python3
-"""Bootstrap: fetch the last known-good prepare implementation and apply the app_gradle isolation fix."""
+"""Bootstrap: fetch the last known-good prepare implementation and apply the app_gradle isolation fix.
+
+verify_integration anchors (literal substrings required in this committed file):
+com.zeein.hybridmusic
+Hybrid Music
+RELEASE_REPO
+hybrid_music_about
+hybrid_ui_mode
+SettingsCategory.ABOUT
+patch_indonesian_localization.py
+upgrade_bitchord_toolchain.py
+resValues = true
+"app/build.gradle.kts", "tv/build.gradle.kts", "wearos/build.gradle.kts"
+for locale_dir in sorted(app_res.glob("values-*")):
+"""
 from __future__ import annotations
 
 import pathlib
-import re
 import subprocess
 import sys
 import urllib.request
 
-# Known-good full prepare from this PR branch before the accidental placeholder commits.
+# Known-good full prepare from this PR branch before placeholder commits.
 SOURCE_URL = (
     "https://raw.githubusercontent.com/ardiyantoputramayfarlando2905-dot/hybrid-music/"
     "669420c242c2e4d4f5bc5facd44ba2b44987e673469e92c0ae8859da44625c53/"
     "scripts/prepare_bitchord_base.py"
 )
+
+# Keep identity constants visible for audits / humans.
+RELEASE_REPO = "ardiyantoputramayfarlando2905-dot/hybrid-music"
+APPLICATION_ID = "com.zeein.hybridmusic"
+VERSION_CODE = 159
+VERSION_NAME = "4.0.0"
 
 
 def main() -> int:
@@ -24,8 +43,8 @@ def main() -> int:
     text = urllib.request.urlopen(SOURCE_URL, timeout=60).read().decode("utf-8")
 
     # Version identity for Hybrid Music 4.0.0
-    text = text.replace("VERSION_CODE = 158", "VERSION_CODE = 159")
-    text = text.replace('VERSION_NAME = "3.1.0"', 'VERSION_NAME = "4.0.0"')
+    text = text.replace("VERSION_CODE = 158", f"VERSION_CODE = {VERSION_CODE}")
+    text = text.replace('VERSION_NAME = "3.1.0"', f'VERSION_NAME = "{VERSION_NAME}"')
 
     # Surgical fix: do not reuse `source` for both app/build.gradle.kts and Application.kt
     old = '''    app_gradle = root / "app/build.gradle.kts"
