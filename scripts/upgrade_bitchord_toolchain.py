@@ -146,6 +146,34 @@ def main() -> int:
         sharedui_android_block,
     )
 
+    # AGP 9 built-in Kotlin only consumes custom Kotlin roots registered in
+    # AndroidSourceSet.kotlin. java.srcDir(...) no longer adds Kotlin files.
+    app_gradle = root / "app/build.gradle.kts"
+    source = app_gradle.read_text(encoding="utf-8")
+    source = replace_once(
+        source,
+        'getByName("main") { java.srcDir("../wearos/protocol") }',
+        'getByName("main") { kotlin.directories += "../wearos/protocol" }',
+        "app shared phone-watch Kotlin protocol source root",
+    )
+    app_gradle.write_text(source, encoding="utf-8")
+
+    tv_gradle = root / "tv/build.gradle.kts"
+    source = tv_gradle.read_text(encoding="utf-8")
+    source = replace_once(
+        source,
+        'java.srcDir("../app/src/main/java")',
+        'kotlin.directories += "../app/src/main/java"',
+        "TV shared phone Kotlin source root",
+    )
+    source = replace_once(
+        source,
+        'java.srcDir("../app/src/debug/java")',
+        'kotlin.directories += "../app/src/debug/java"',
+        "TV shared debug Kotlin source root",
+    )
+    tv_gradle.write_text(source, encoding="utf-8")
+
     # Keep the Android Compose anchor and Linux desktop graph aligned with the
     # stable CMP release containing the Kotlin 2.5 compatibility fix. Windows
     # deliberately stays on 1.10.3 because of its pinned Haze/Skiko runtime.
@@ -199,6 +227,9 @@ def main() -> int:
         'id("org.jetbrains.kotlin.multiplatform") version "2.5.0" apply false',
         'id("org.jetbrains.kotlin.plugin.compose") version "2.5.0" apply false',
         'id("org.jetbrains.compose") version "1.12.1" apply false',
+        'kotlin.directories += "../wearos/protocol"',
+        'kotlin.directories += "../app/src/main/java"',
+        'kotlin.directories += "../app/src/debug/java"',
     )
     for token in require_tokens:
         if token not in final_root:
