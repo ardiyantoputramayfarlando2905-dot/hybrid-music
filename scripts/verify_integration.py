@@ -143,6 +143,9 @@ def main() -> int:
         'id("com.android.kotlin.multiplatform.library")',
         "androidLibrary",
         "distributionSha256Sum",
+        'kotlin.directories += "../wearos/protocol"',
+        'kotlin.directories += "../app/src/main/java"',
+        'kotlin.directories += "../app/src/debug/java"',
     ):
         require(token in toolchain, f"toolchain migration is missing {token}")
 
