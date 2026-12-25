@@ -431,12 +431,6 @@ def main() -> int:
         find_phone_function + find_tv_anchor,
         "Hybrid Music prerelease-aware updater helper",
     )
-    source = replace_once(
-        source,
-        findTvAnchor,
-        findPhoneFunction + findTvAnchor,
-        "Hybrid Music prerelease-aware updater helper",
-    )
 
     print("PASS: BitChord is prepared as the Hybrid Music Android application base.")
     print(f"PASS: applicationId={APPLICATION_ID}; version={VERSION_NAME} ({VERSION_CODE}).")
