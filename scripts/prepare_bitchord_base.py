@@ -49,7 +49,8 @@ def main() -> int:
     if old_whatsapp in text:
         raise SystemExit("bootstrap: legacy WhatsApp URL remained after rewriting the generated About implementation")
 
-    # Android 11+ hides external app handlers from PackageManager unless the
+    # external HTTPS links visibility: Android 11+ hides browser handlers
+    # from PackageManager unless the app declares the matching intent query.
     # app declares the queried intent. Without this, About's resolveActivity()
     # check can fail silently and tapping a link appears to do nothing.
     manifest = root / "app/src/main/AndroidManifest.xml"
