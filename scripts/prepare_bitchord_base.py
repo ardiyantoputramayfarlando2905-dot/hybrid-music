@@ -134,6 +134,12 @@ def main() -> int:
         'resValue("string", "app_name", "Hybrid Music Dev")',
         "development app label",
     )
+    source = replace_once(
+        source,
+        "    buildFeatures {\n        compose = true\n        buildConfig = true\n    }\n",
+        "    buildFeatures {\n        compose = true\n        buildConfig = true\n        // AGP 9 disables resValues by default; the dev flavor declares app_name.\n        resValues = true\n    }\n",
+        "AGP 9 resource values for development flavor",
+    )
     app_gradle.write_text(source, encoding="utf-8")
 
     patch_branding(
