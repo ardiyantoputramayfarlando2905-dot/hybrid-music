@@ -126,6 +126,7 @@ def main() -> int:
         "hybrid_ui_mode",
         "SettingsCategory.ABOUT",
         "patch_indonesian_localization.py",
+        "for locale_dir in sorted(app_res.glob(\"values-*\")):",
     ):
         require(token in prepare, f"BitChord preparation patch lacks {token}")
 

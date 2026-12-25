@@ -178,6 +178,18 @@ def main() -> int:
     add_strings(root / "app/src/main/res/values/strings.xml", default_strings)
     add_strings(root / "app/src/main/res/values-id/strings.xml", indonesian_strings)
 
+    # LocaleStringsTest requires every translatable key from values/strings.xml
+    # to exist in every supported locale. Keep the Indonesian catalogue fully
+    # translated; add English fallbacks only for the other catalogues until
+    # their dedicated translations are reviewed.
+    app_res = root / "app/src/main/res"
+    for locale_dir in sorted(app_res.glob("values-*")):
+        if not locale_dir.is_dir() or locale_dir.name in {"values-id", "values-night"}:
+            continue
+        locale_strings = locale_dir / "strings.xml"
+        if locale_strings.is_file():
+            add_strings(locale_strings, default_strings)
+
     id_app = root / "app/src/main/res/values-id/strings.xml"
     xml = id_app.read_text(encoding="utf-8")
     for key, value in {
