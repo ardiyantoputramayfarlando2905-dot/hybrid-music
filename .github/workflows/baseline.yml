@@ -88,7 +88,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sdkmanager "platforms;android-37" "build-tools;37.0.0" "cmake;3.22.1" "ndk;30.0.16248370"
+          sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "cmake;3.22.1" "ndk;30.0.16248370"
+          # API 37.0 is published under android-37.0, while this pinned AGP
+          # resolves compileSdk = 37 from the android-37 directory name.
+          ln -sfn "$ANDROID_HOME/platforms/android-37.0" "$ANDROID_HOME/platforms/android-37"
 
       - name: Prepare BitChord as Hybrid Music
         run: python3 scripts/prepare_bitchord_base.py upstream/bitchord
