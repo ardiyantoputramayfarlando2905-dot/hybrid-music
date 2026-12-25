@@ -129,6 +129,7 @@ def main() -> int:
         "patch_indonesian_localization.py",
         "upgrade_bitchord_toolchain.py",
         "resValues = true",
+        '"app/build.gradle.kts", "tv/build.gradle.kts", "wearos/build.gradle.kts"' ,
         "for locale_dir in sorted(app_res.glob(\"values-*\")):",
     ):
         require(token in prepare, f"BitChord preparation patch lacks {token}")
