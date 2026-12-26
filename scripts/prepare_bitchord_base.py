@@ -132,7 +132,11 @@ def main() -> int:
 
     impl = pathlib.Path(__file__).with_name("_prepare_bitchord_base_impl.py")
     impl.write_text(text, encoding="utf-8")
-    return subprocess.call([sys.executable, str(impl), str(root)])
+    result = subprocess.call([sys.executable, str(impl), str(root)])
+    if result != 0:
+        return result
+    patcher = pathlib.Path(__file__).with_name("apply_hybrid_music_patches.py")
+    return subprocess.call([sys.executable, str(patcher), str(root)])
 
 
 if __name__ == "__main__":
