@@ -176,6 +176,13 @@
       "owner": "hybrid",
       "status": "candidate-not-integrated",
       "reason": "Requires quality, latency, battery and compatibility testing."
+    },
+    {
+      "id": "hybrid-in-app-updates",
+      "owner": "hybrid",
+      "status": "partial",
+      "implementation": "scripts/apply_hybrid_music_patches.py",
+      "reason": "The updater is redirected to the Hybrid Music Releases feed and verifies the asset digest, package identity, increasing versionCode and installed signing certificate before PackageInstaller. A status receiver removes the cached APK only after STATUS_SUCCESS. CI and real-device install verification are pending."
     }
   ]
 }
