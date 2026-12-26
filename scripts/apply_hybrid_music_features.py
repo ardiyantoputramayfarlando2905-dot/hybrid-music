@@ -648,6 +648,7 @@ import java.io.File
         },
         content = content,
     )
+}
 """,
         """    val isPersian = LocalConfiguration.current.locales.get(0)?.language == "fa"
     val customFontPath by AppSettings.customFontPath.collectAsState()
@@ -1085,6 +1086,13 @@ enum class HybridRoutine(
     ui = ui_path.read_text(encoding="utf-8")
     ui = replace_once(
         ui,
+        "import com.music.bitchord.data.settings.AppSettings\n",
+        "import com.music.bitchord.data.settings.HybridRoutine\n"
+        "import com.music.bitchord.data.settings.AppSettings\n",
+        "Hybrid routine settings import",
+    )
+    ui = replace_once(
+        ui,
         "    val hybridVolume by AppSettings.hybridVolume.collectAsStateWithLifecycle()\n",
         "    val hybridVolume by AppSettings.hybridVolume.collectAsStateWithLifecycle()\n    val hybridRoutine by AppSettings.hybridRoutine.collectAsStateWithLifecycle()\n",
         "Hybrid routine UI state",
@@ -1236,6 +1244,13 @@ def patch_lock_screen_styles(root: Path) -> None:
 
     ui_path = root / "app/src/main/java/com/music/bitchord/ui/screens/SettingsSheet.kt"
     ui = ui_path.read_text(encoding="utf-8")
+    ui = replace_once(
+        ui,
+        "import com.music.bitchord.data.settings.AppSettings\n",
+        "import com.music.bitchord.data.settings.HybridLockScreenStyle\n"
+        "import com.music.bitchord.data.settings.AppSettings\n",
+        "lock-screen style settings import",
+    )
     ui = replace_once(
         ui,
         "    val lockScreenLargeClock by AppSettings.lockScreenLargeClock.collectAsStateWithLifecycle()\n",

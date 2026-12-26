@@ -48,6 +48,7 @@ import com.music.bitchord.data.lyrics.LrcLib
 import com.music.bitchord.data.lyrics.LyricReffNavigator
 import com.music.bitchord.data.lyrics.toLrc
 import com.music.bitchord.playback.rememberMediaController
+import com.music.bitchord.R
 import com.music.bitchord.ui.theme.BitChordTheme
 import kotlinx.coroutines.delay
 import java.util.Locale

@@ -206,6 +206,9 @@ def main() -> int:
         "AppSettings.hybridVolume.collect",
         "AppSettings.setSeparateSearchTab",
         "LyricReffNavigator.nextTimeMs",
+        "Hybrid routine settings import",
+        "lock-screen style settings import",
+        "content = content,\n    )\n}\n",
     ):
         require(token in feature_patch, f"Hybrid Music feature integration is missing {token}")
     for template in (
@@ -216,6 +219,10 @@ def main() -> int:
         "integration/templates/SyncedLyricsEditorActivity.kt",
     ):
         require((ROOT / template).is_file(), f"Hybrid Music feature template is missing: {template}")
+    lyric_editor = (ROOT / "integration/templates/SyncedLyricsEditorActivity.kt").read_text(
+        encoding="utf-8"
+    )
+    require("import com.music.bitchord.R" in lyric_editor, "synced lyrics editor must import the app R class")
 
     release_workflow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
     require(
