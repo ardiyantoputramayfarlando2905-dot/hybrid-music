@@ -39,6 +39,7 @@ Keep an offline backup of the original keystore. Losing it prevents future APKs 
 | Kotlin Gradle Plugin | 2.5.0 |
 | Compose Multiplatform | 1.12.1 |
 | JDK | 17 |
+| JavaScript GitHub Actions runtime | Node.js 24 |
 
 The Gradle distribution is pinned with its official SHA-256 checksum. Shared KMP modules use the Android-KMP library plugin; Android app modules use AGP built-in Kotlin.
 

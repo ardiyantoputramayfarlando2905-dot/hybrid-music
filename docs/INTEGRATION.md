@@ -47,14 +47,15 @@ Auvalys/Auralys is a design inspiration reference, not a source-code or asset de
 | Additional Metrolist video/lyrics behavior | Metrolist | Scope review | Avoid duplicate resolver and presentation pipelines |
 | Display mode selector | Hybrid Music | Integrated by preparation patch | Standard BitChord and optional BitChord Glass |
 | Hybrid in-app updates | Hybrid Music | Partial; CI and device verification pending | Uses this repository's GitHub Releases feed; verifies SHA-256, package identity, versionCode and installed signing certificate; PackageInstaller success removes the temporary APK. |
-| Float32 shared output | Hybrid Music | Integrated by feature patch | Attempts Float32 on the built-in shared speaker route; actual encoding/sample rate are measured, stale measurements clear on route/track changes, and PCM16 fallback is reported only when configured |
+| PCM output precision | Hybrid Music | Integrated by feature patch | Offers 16-bit PCM, packed 24-bit PCM and 32-bit float; uses active direct profiles/route capabilities and reports actual output and fallback |
+| Vivo V23e audio compatibility | Hybrid Music | Integrated by feature patch; device validation pending | Model V2116 avoids Float32 on the built-in phone route and falls back through advertised packed 24-bit to PCM16 |
 | Manual update check | Hybrid Music | Integrated by feature patch | Adds a check action in About without removing startup checking |
 | Custom font and accent appearance | Hybrid Music | Integrated by feature patch | Imports TTF/OTF privately; supports accent, Glass/Solid and bold-text choices |
-| Listening routines and Hybrid Volume | Hybrid Music | Integrated by feature patch | Applies EQ, playback speed and app gain; app gain does not alter Android system volume |
+| Listening routines and Hybrid Volume | Hybrid Music | Integrated by feature patch | Applies EQ, playback speed and app gain; app gain does not alter Android system volume and is adjustable from the player overflow menu |
 | Synced lyrics editor and Ke Reff | Hybrid Music | Integrated by feature patch | Edits LRC, inserts playback timestamps, saves custom per-track lyrics and jumps to a marked/repeated section |
 | Lock-screen styles | Hybrid Music | Integrated by feature patch | Cinema, Vinyl, Poster, Minimal, Giant and a Custom mode built from clock/artwork controls |
 | Equalizer Basic/Pro | BitChord | Integrated by feature patch | Labels the existing tone-pad and seven-band modes; keeps the same DSP |
-| Combined/separate Search navigation | Hybrid Music | Integrated by feature patch | Search can be a bottom tab or a top-bar action |
+| Search navigation placement | Hybrid Music | Integrated by feature patch | Search can remain in the bottom navigation and be positioned at any of its five slots; the existing combined top-bar option remains available |
 | Swipe tabs and smooth transitions | BitChord | Retained in primary base | Horizontal tab-bar dragging and spring transitions are already present, with reduced-motion support |
 | About Hybrid Music identity and links | Hybrid Music | Integrated by preparation patch | Upstream legal attribution remains intact |
 | Indonesian localization | Hybrid Music | Partial | Existing Indonesian resources are retained; known English fall-through strings and product references are patched and require full locale review |

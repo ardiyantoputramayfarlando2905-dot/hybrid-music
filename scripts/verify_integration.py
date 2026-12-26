@@ -205,12 +205,26 @@ def main() -> int:
         "patch_search_navigation(root)",
         "AppSettings.hybridVolume.collect",
         "AppSettings.setSeparateSearchTab",
+        "PCM_24(\"24-bit PCM\")",
+        "showHybridVolume = fromPlayer && !fromQueue",
+        "searchTabPosition",
+        "model: String = Build.MODEL.orEmpty()",
+        "manufacturer: String = Build.MANUFACTURER.orEmpty()",
+        "deviceModel: String = Build.MODEL.orEmpty()",
+        "deviceManufacturer: String = Build.MANUFACTURER.orEmpty()",
+        "isVivoV23e",
         "LyricReffNavigator.nextTimeMs",
         "Hybrid routine settings import",
         "lock-screen style settings import",
         "content = content,\n    )\n}\n",
     ):
         require(token in feature_patch, f"Hybrid Music feature integration is missing {token}")
+    require(
+        feature_patch.count(
+            "val searchTabPosition by AppSettings.searchTabPosition.collectAsStateWithLifecycle()"
+        ) == 2,
+        "Search tab position must be observed in both SettingsSheet and MainActivity",
+    )
     for template in (
         "integration/templates/CustomSyncedLyrics.kt",
         "integration/templates/LyricReffNavigator.kt",
@@ -273,6 +287,14 @@ def main() -> int:
         "steps.release_gate.outputs.publish_allowed == 'true'",
     ):
         require(token in release_workflow, f"release workflow safety check missing {token}")
+    for token in (
+        "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+        "actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961",
+        "gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb",
+        "android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd",
+        "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+    ):
+        require(token in workflow or token in release_workflow, f"Node 24 GitHub Action pin missing: {token}")
 
     if args.bitchord_dir:
         base = args.bitchord_dir.resolve()

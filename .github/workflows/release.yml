@@ -129,7 +129,7 @@ jobs:
             --metrolist-dir upstream/metrolist
 
       - name: Set up JDK 17
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
         with:
           distribution: temurin
           java-version: "17"
@@ -377,7 +377,7 @@ jobs:
 
       - name: Upload signed candidate for device testing
         if: inputs.release_mode == 'candidate' || steps.release_gate.outputs.publish_allowed != 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: hybrid-music-release-candidate-v${{ inputs.release_version }}
           path: release-assets/*
