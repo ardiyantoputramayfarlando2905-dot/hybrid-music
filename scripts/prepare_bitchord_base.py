@@ -19,6 +19,8 @@ from __future__ import annotations
 import pathlib
 import subprocess
 import sys
+import time
+import urllib.error
 import urllib.request
 
 # Known-good full prepare from this PR branch before placeholder commits.
@@ -35,12 +37,26 @@ VERSION_CODE = 159
 VERSION_NAME = "4.0.0"
 
 
+def fetch_source() -> str:
+    last_error: urllib.error.URLError | None = None
+    for attempt in range(5):
+        try:
+            with urllib.request.urlopen(SOURCE_URL, timeout=60) as response:
+                return response.read().decode("utf-8")
+        except urllib.error.URLError as error:
+            last_error = error
+            if attempt == 4:
+                break
+            time.sleep(2**attempt)
+    raise SystemExit(f"Could not fetch the pinned BitChord preparation implementation: {last_error}")
+
+
 def main() -> int:
     if len(sys.argv) != 2:
         raise SystemExit(f"usage: {sys.argv[0]} <bitchord-checkout>")
     root = pathlib.Path(sys.argv[1]).resolve()
 
-    text = urllib.request.urlopen(SOURCE_URL, timeout=60).read().decode("utf-8")
+    text = fetch_source()
 
     old_whatsapp = "https://wa.me/628132753301"
     if text.count(old_whatsapp) != 1:

@@ -2,6 +2,7 @@
 """Apply Hybrid Music release-feed and safe APK-install patches to pinned BitChord."""
 from __future__ import annotations
 
+import subprocess
 import sys
 from pathlib import Path
 
@@ -292,6 +293,11 @@ class HybridMusicInstallReceiver : BroadcastReceiver() {
 """
         test_source = test_source[:closing] + tests + test_source[closing:]
     test_file.write_text(test_source, encoding="utf-8")
+
+    feature_patcher = Path(__file__).with_name("apply_hybrid_music_features.py")
+    if not feature_patcher.is_file():
+        raise SystemExit(f"Hybrid Music feature patch is missing: {feature_patcher}")
+    subprocess.run([sys.executable, str(feature_patcher), str(root)], check=True)
 
     print("PASS: updater reads the Hybrid Music GitHub Releases feed.")
     print("PASS: SHA-256, package identity, increasing versionCode and signing certificate are checked.")

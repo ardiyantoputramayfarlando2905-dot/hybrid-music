@@ -5,13 +5,13 @@
     "application_id": "com.zeein.hybridmusic",
     "architecture": "single-android-app",
     "primary_base": "BitChord Android",
-    "release_ready": true,
-    "data_migration_verified": true,
+    "release_ready": false,
+    "data_migration_verified": false,
     "release_validation": {
-      "status": "maintainer-confirmed-device-test",
-      "date": "2026-12-25",
-      "method": "Manual Android device testing reported by the maintainer",
-      "scope_note": "The maintainer reports the BitChord-primary build was tried on a real Android device and behaved safely and as expected. This readiness applies to the currently declared BitChord-primary scope. Metrolist donor features still marked candidate-not-integrated or scope-review, and Indonesian localization still marked partial, are not claimed as completed in this release."
+      "status": "pending-verification",
+      "date": null,
+      "method": "Android build, unit tests, upgrade migration, and real-device validation have not been completed in this environment.",
+      "scope_note": "Do not publish until the BitChord-primary build, data migration, and required real-device tests are verified. Metrolist donor features still marked candidate-not-integrated or scope-review, and Indonesian localization still marked partial, are not claimed as completed in this release."
     }
   },
   "sources": {
@@ -183,6 +183,68 @@
       "status": "partial",
       "implementation": "scripts/apply_hybrid_music_patches.py",
       "reason": "The updater is redirected to the Hybrid Music Releases feed and verifies the asset digest, package identity, increasing versionCode and installed signing certificate before PackageInstaller. A status receiver removes the cached APK only after STATUS_SUCCESS. CI and real-device install verification are pending."
+    },
+    {
+      "id": "hybrid-float32-shared-audio",
+      "owner": "hybrid",
+      "status": "integrated",
+      "implementation": "scripts/apply_hybrid_music_features.py",
+      "reason": "Float32 is requested on compatible shared speaker routes instead of being capped at PCM16; actual encoding/sample rate come from the configured AudioTrack, track/route changes clear stale measurements, and fallback is reported only when PCM16 was actually configured."
+    },
+    {
+      "id": "hybrid-manual-update-check",
+      "owner": "hybrid",
+      "status": "integrated",
+      "implementation": "scripts/apply_hybrid_music_features.py",
+      "reason": "Adds an explicit About-screen check while retaining the existing automatic startup check and exposing the shared check result state."
+    },
+    {
+      "id": "hybrid-custom-appearance",
+      "owner": "hybrid",
+      "status": "integrated",
+      "implementation": "scripts/apply_hybrid_music_features.py",
+      "reason": "Supports private TTF/OTF import, selectable accent color, Glass/Solid appearance and bold text."
+    },
+    {
+      "id": "hybrid-routines-and-software-volume",
+      "owner": "hybrid",
+      "status": "integrated",
+      "implementation": "scripts/apply_hybrid_music_features.py",
+      "reason": "Provides listening routines that apply EQ, playback speed and app-level volume, with the volume persisted independently of Android's system volume."
+    },
+    {
+      "id": "hybrid-synced-lyrics-editor-and-reff-navigation",
+      "owner": "hybrid",
+      "status": "integrated",
+      "implementation": "scripts/apply_hybrid_music_features.py",
+      "reason": "Edits and imports/exports LRC, inserts current playback timestamps, persists custom timed lyrics per track, and provides a Ke Reff action for marked or repeated sections."
+    },
+    {
+      "id": "hybrid-lock-screen-styles",
+      "owner": "hybrid",
+      "status": "integrated",
+      "implementation": "scripts/apply_hybrid_music_features.py",
+      "reason": "Adds Cinema, Vinyl, Poster, Minimal and Giant presets plus a Custom mode composed from clock and artwork settings."
+    },
+    {
+      "id": "hybrid-equalizer-basic-pro",
+      "owner": "hybrid",
+      "status": "integrated",
+      "implementation": "scripts/apply_hybrid_music_features.py",
+      "reason": "Names the existing tone-pad and seven-band equalizer paths Basic and Pro without replacing the underlying DSP."
+    },
+    {
+      "id": "hybrid-search-navigation",
+      "owner": "hybrid",
+      "status": "integrated",
+      "implementation": "scripts/apply_hybrid_music_features.py",
+      "reason": "Lets users keep Search as a bottom tab or combine it into a top-bar action while preserving tab selection and search focus."
+    },
+    {
+      "id": "hybrid-bottom-tab-swipe-and-motion",
+      "owner": "bitchord",
+      "status": "retained",
+      "reason": "The primary base already supports horizontal tab-bar dragging and spring-based indicator transitions, with reduced-motion behavior."
     }
   ]
 }
