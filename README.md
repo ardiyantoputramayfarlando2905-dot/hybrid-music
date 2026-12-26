@@ -33,6 +33,10 @@ These donor items remain **not yet integrated** until a source-level port, depen
 
 The BitChord base already includes playback, lyrics, local music, downloads, queue management, crossfade, equalizer, casting, backup, AutoMix, bit-perfect USB output, lossless-source modules, karaoke/vocal processing and DSD playback. Their runtime and device compatibility must still be tested in the Hybrid Music package. A source file existing upstream is not proof of correct behavior on every device.
 
+Hybrid Music's output selector offers 16-bit PCM, packed 24-bit PCM and 32-bit float. Output negotiation uses active direct profiles and route capabilities, with a clear PCM16 fallback when a device cannot open the requested format. The Vivo V23e (V2116) uses a conservative non-float phone-output path; actual device testing remains part of release validation. Hybrid Volume is available both in Settings and the player's overflow menu.
+
+When Search is kept as a bottom tab, its position can be adjusted among the navigation tabs without moving it to the top bar. Lock-screen lyrics reuse the shared synchronized lyric panel and highlight behavior, with a refined text gutter.
+
 ## Hybrid Music identity and community
 
 Hybrid Music is developed and maintained by **Putra Mayfarlando Ardiyanto**.
@@ -50,6 +54,8 @@ The in-app settings include **Tentang Hybrid Music**, with maintainer details an
 GitHub Actions checks the exact pinned BitChord and Metrolist source revisions, prepares BitChord as Hybrid Music, runs Android unit tests and builds signed production APK candidates. Baseline artifacts use a temporary CI key and **cannot update an installation signed with the permanent release key**.
 
 The manual release workflow verifies the permanent keystore certificate against the latest published APK and checks that the new versionCode is higher. If the data-migration gate is still closed, a publish request continues as a permanently signed candidate artifact and does not create a public GitHub Release. Public publishing remains blocked until the candidate passes data-migration review, real-device installation, playback, audio-output, UI-mode and compatibility tests.
+
+JavaScript-based GitHub Actions are pinned to Node.js 24-compatible revisions. The public-release and migration gates remain closed until the required signed upgrade and real-device validations are recorded.
 
 ## License
 

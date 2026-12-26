@@ -26,6 +26,25 @@ def replace_region(source: str, start: str, end: str, replacement: str, label: s
 
 
 def patch_float_output(root: Path) -> None:
+    settings_path = root / "app/src/main/java/com/music/bitchord/data/settings/AppSettings.kt"
+    settings = settings_path.read_text(encoding="utf-8")
+    settings = replace_once(
+        settings,
+        """enum class OutputPcmMode(val label: String) {
+    PCM_16("16-bit PCM"),
+    FLOAT_32("32-bit float"),
+}
+""",
+        """enum class OutputPcmMode(val label: String) {
+    PCM_16("16-bit PCM"),
+    PCM_24("24-bit PCM"),
+    FLOAT_32("32-bit float"),
+}
+""",
+        "24-bit PCM output mode",
+    )
+    settings_path.write_text(settings, encoding="utf-8")
+
     policy_path = root / "app/src/main/java/com/music/bitchord/playback/AudioOutputPolicy.kt"
     policy = policy_path.read_text(encoding="utf-8")
     policy = replace_once(
@@ -43,13 +62,51 @@ def patch_float_output(root: Path) -> None:
     )
     policy = replace_once(
         policy,
+        """     * - Built-in phone speaker (PHONE) must remain capped at 16-bit to prevent OEM mixer
+     *   issues and distortion on affected device paths.
+     * - External routes (USB, Bluetooth, Wired, HDMI) are allowed to use Float32 output
+     *   if requested and actively advertised by the route's AudioDeviceInfo encodings.
+""",
+        """     * - Built-in phone routes may attempt requested Float32 and rely on the configured
+     *   AudioTrack result; Vivo V23e model V2116 conservatively falls back to packed PCM24/16.
+     * - External routes use advertised capabilities, with authoritative high-bit Bluetooth
+     *   telemetry retained for codecs that do not publish PCM_FLOAT device profiles.
+""",
+        "document phone and Vivo audio route behavior",
+    )
+    policy = replace_once(
+        policy,
+        "import com.music.bitchord.data.settings.OutputPcmMode\n",
+        "import android.os.Build\nimport com.music.bitchord.data.settings.OutputPcmMode\n",
+        "Vivo compatibility model metadata",
+    )
+    policy = replace_once(
+        policy,
+        "    /**\n     * Route-aware float output decision.\n",
+        """    internal fun isVivoV23e(
+        model: String = Build.MODEL,
+        manufacturer: String = Build.MANUFACTURER,
+    ): Boolean = model.equals("V2116", ignoreCase = true) &&
+        manufacturer.equals("vivo", ignoreCase = true)
+
+    /**
+     * Route-aware float output decision.
+""",
+        "Vivo V23e PCM fallback policy",
+    )
+    policy = replace_once(
+        policy,
         """        if (routeKind == AudioRouting.Kind.PHONE) return false
         if (routeKind == AudioRouting.Kind.BLUETOOTH && (bluetoothCodecBitDepth ?: 0) > 16) return true
         if (requestedMode != OutputPcmMode.FLOAT_32) return false
         return advertisesPcmFloat
 """,
-        """        if (routeKind == AudioRouting.Kind.BLUETOOTH && (bluetoothCodecBitDepth ?: 0) > 16) return true
+        """        if (routeKind == AudioRouting.Kind.BLUETOOTH &&
+            requestedMode != OutputPcmMode.PCM_24 &&
+            (bluetoothCodecBitDepth ?: 0) > 16
+        ) return true
         if (requestedMode != OutputPcmMode.FLOAT_32) return false
+        if (routeKind == AudioRouting.Kind.PHONE && isVivoV23e()) return false
         // AudioDeviceInfo.encodings describes device/direct profiles on many
         // Android builds, not the shared AudioTrack mixer. Try Float32 on the
         // built-in route too; PrecisionAudioSink verifies the actual sink and
@@ -57,6 +114,21 @@ def patch_float_output(root: Path) -> None:
         return routeKind == AudioRouting.Kind.PHONE || advertisesPcmFloat
 """,
         "route-aware Float32 policy",
+    )
+    policy = replace_once(
+        policy,
+        "        bluetoothCodecBitDepth: Int? = null,\n    ): Boolean {\n",
+        "        bluetoothCodecBitDepth: Int? = null,\n"
+        "        deviceModel: String = Build.MODEL,\n"
+        "        deviceManufacturer: String = Build.MANUFACTURER,\n"
+        "    ): Boolean {\n",
+        "inject Vivo device identity into output policy",
+    )
+    policy = replace_once(
+        policy,
+        "if (routeKind == AudioRouting.Kind.PHONE && isVivoV23e()) return false",
+        "if (routeKind == AudioRouting.Kind.PHONE && isVivoV23e(deviceModel, deviceManufacturer)) return false",
+        "apply Vivo phone-route float fallback",
     )
     policy_path.write_text(policy, encoding="utf-8")
 
@@ -99,6 +171,57 @@ def patch_float_output(root: Path) -> None:
     )
     negotiator = replace_once(
         negotiator,
+        "if (requestedMode != OutputPcmMode.PCM_16 && isSourceHighRes && directSupport.supportsPcm24 && delegateSupportsPcm24) {",
+        "if ((requestedMode == OutputPcmMode.PCM_24 || requestedMode == OutputPcmMode.FLOAT_32 && isSourceHighRes) &&\n"
+        "            directSupport.supportsPcm24 && delegateSupportsPcm24\n"
+        "        ) {",
+        "honor explicit packed 24-bit request on direct outputs",
+    )
+    negotiator = replace_once(
+        negotiator,
+        "if (requestedMode != OutputPcmMode.PCM_16 && isSourceHighRes && advertisesPcm24 && delegateSupportsPcm24) {",
+        "if ((requestedMode == OutputPcmMode.PCM_24 || requestedMode == OutputPcmMode.FLOAT_32 && isSourceHighRes) &&\n"
+        "            advertisesPcm24 && delegateSupportsPcm24\n"
+        "        ) {",
+        "honor explicit packed 24-bit request on shared outputs",
+    )
+    negotiator = replace_once(
+        negotiator,
+        """                requestedMode == OutputPcmMode.PCM_16 -> FallbackReason.NONE
+                requestedMode == OutputPcmMode.FLOAT_32 -> FallbackReason.ROUTE_LIMITATION
+                isSourceHighRes -> FallbackReason.ROUTE_LIMITATION
+""",
+        """                requestedMode == OutputPcmMode.PCM_16 -> FallbackReason.NONE
+                requestedMode == OutputPcmMode.PCM_24 -> FallbackReason.ROUTE_LIMITATION
+                requestedMode == OutputPcmMode.FLOAT_32 -> FallbackReason.ROUTE_LIMITATION
+                isSourceHighRes -> FallbackReason.ROUTE_LIMITATION
+""",
+        "report direct PCM24 fallback",
+    )
+    negotiator = replace_once(
+        negotiator,
+        """                requestedMode == OutputPcmMode.FLOAT_32 ->
+                    "Route does not expose direct Float32 or 24-bit PCM (using direct 16-bit PCM)"
+                isSourceHighRes ->
+""",
+        """                requestedMode == OutputPcmMode.FLOAT_32 ->
+                    "Route does not expose direct Float32 or 24-bit PCM (using direct 16-bit PCM)"
+                requestedMode == OutputPcmMode.PCM_24 ->
+                    "Route does not expose direct 24-bit PCM (using direct 16-bit PCM)"
+                isSourceHighRes ->
+""",
+        "report unsupported direct PCM24 requests",
+    )
+    negotiator = replace_once(
+        negotiator,
+        "if (requestedMode == OutputPcmMode.FLOAT_32 && directSupport.supportsFloat && delegateSupportsFloat) {",
+        "if (requestedMode == OutputPcmMode.FLOAT_32 && directSupport.supportsFloat && delegateSupportsFloat &&\n"
+        "            !(routeKind == AudioRouting.Kind.PHONE && AudioOutputPolicy.isVivoV23e())\n"
+        "        ) {",
+        "Vivo V23e direct-output compatibility fallback",
+    )
+    negotiator = replace_once(
+        negotiator,
         """            requestedMode == OutputPcmMode.FLOAT_32 -> {
                 Pair(
                     FallbackReason.ROUTE_LIMITATION,
@@ -106,7 +229,13 @@ def patch_float_output(root: Path) -> None:
                 )
             }
 """,
-        """            requestedMode == OutputPcmMode.FLOAT_32 -> {
+        """            requestedMode == OutputPcmMode.PCM_24 -> {
+                Pair(
+                    FallbackReason.ROUTE_LIMITATION,
+                    "${routeKind.name} route does not expose packed 24-bit PCM; using PCM16",
+                )
+            }
+            requestedMode == OutputPcmMode.FLOAT_32 -> {
                 Pair(
                     FallbackReason.ROUTE_LIMITATION,
                     "Float32 AudioTrack configuration was unavailable; using PCM16",
@@ -207,6 +336,42 @@ def patch_float_output(root: Path) -> None:
     )
     policy_tests = replace_once(
         policy_tests,
+        """    @Test
+    fun routeAwareUsbAllowsFloatWhenAdvertised() {
+""",
+        """    @Test
+    fun identifiesVivoV23eByManufacturerAndModel() {
+        assertTrue(AudioOutputPolicy.isVivoV23e(model = "V2116", manufacturer = "vivo"))
+        assertTrue(AudioOutputPolicy.isVivoV23e(model = "v2116", manufacturer = "VIVO"))
+        assertFalse(AudioOutputPolicy.isVivoV23e(model = "V2116", manufacturer = "Samsung"))
+        assertFalse(AudioOutputPolicy.isVivoV23e(model = "V23e", manufacturer = "vivo"))
+        assertFalse(
+            AudioOutputPolicy.shouldUseFloatOutput(
+                OutputPcmMode.FLOAT_32,
+                routeKind = AudioRouting.Kind.PHONE,
+                advertisesPcmFloat = true,
+                deviceModel = "V2116",
+                deviceManufacturer = "vivo",
+            ),
+        )
+        assertTrue(
+            AudioOutputPolicy.shouldUseFloatOutput(
+                OutputPcmMode.FLOAT_32,
+                routeKind = AudioRouting.Kind.PHONE,
+                advertisesPcmFloat = false,
+                deviceModel = "V23e",
+                deviceManufacturer = "vivo",
+            ),
+        )
+    }
+
+    @Test
+    fun routeAwareUsbAllowsFloatWhenAdvertised() {
+""",
+        "Vivo V23e compatibility unit test",
+    )
+    policy_tests = replace_once(
+        policy_tests,
         """        assertFalse(
             AudioOutputPolicy.shouldUseFloatOutput(
                 OutputPcmMode.FLOAT_32,
@@ -228,6 +393,37 @@ def patch_float_output(root: Path) -> None:
         "phone Float32 request remains enabled in Bluetooth codec test",
     )
     policy_test_path.write_text(policy_tests, encoding="utf-8")
+
+    negotiator_tests = test_path.read_text(encoding="utf-8")
+    negotiator_tests = replace_once(
+        negotiator_tests,
+        """    @Test
+    fun pcm16RequestedOnHighResolutionSourceStrictlyHonorsPcm16Preference() {
+""",
+        """    @Test
+    fun explicitPcm24RequestUsesAdvertisedPackedOutputEvenForPcm16Source() {
+        val result = OutputNegotiator.negotiate(
+            source = flac96kHz24BitSource.copy(bitDepth = 16),
+            decoderName = "c2.android.flac.decoder",
+            sampleRateHz = 96000,
+            channelCount = 2,
+            routeKind = AudioRouting.Kind.WIRED,
+            deviceName = "PCM24 wired output",
+            advertisedEncodings = listOf(AudioFormat.ENCODING_PCM_16BIT, AudioFormat.ENCODING_PCM_24BIT_PACKED),
+            advertisedSampleRates = listOf(96000),
+            requestedMode = OutputPcmMode.PCM_24,
+        )
+
+        assertEquals(PcmEncoding.PCM_24BIT_PACKED, result.output.encoding)
+        assertEquals(FallbackReason.NONE, result.output.fallbackReason)
+    }
+
+    @Test
+    fun pcm16RequestedOnHighResolutionSourceStrictlyHonorsPcm16Preference() {
+""",
+        "explicit PCM24 output negotiation test",
+    )
+    test_path.write_text(negotiator_tests, encoding="utf-8")
 
 
 def patch_output_status_accuracy(root: Path) -> None:
@@ -313,6 +509,7 @@ def patch_output_status_accuracy(root: Path) -> None:
 """,
         """        null -> if (snapshot.floatFallback) "16-bit fallback" else when (snapshot.requestedPcmMode) {
             OutputPcmMode.FLOAT_32 -> "32-bit float requested; actual output not confirmed"
+            OutputPcmMode.PCM_24 -> "24-bit PCM requested; actual output not confirmed"
             OutputPcmMode.PCM_16 -> "16-bit PCM requested; actual output not confirmed"
         }
 """,
@@ -1059,6 +1256,65 @@ def patch_hybrid_volume(root: Path) -> None:
         if strings.is_file():
             append_strings(strings, id_entries if locale_dir.name == "values-id" else entries)
 
+    menu_path = root / "app/src/main/java/com/music/bitchord/ui/components/SongActionsMenu.kt"
+    menu = menu_path.read_text(encoding="utf-8")
+    menu = replace_once(
+        menu,
+        "    showSleepTimer: Boolean = false,\n",
+        "    showSleepTimer: Boolean = false,\n    showHybridVolume: Boolean = false,\n",
+        "player-only Hybrid Volume menu option",
+    )
+    menu = replace_once(
+        menu,
+        "    val liked = likeStatus == LikeStatus.LIKE\n",
+        "    val liked = likeStatus == LikeStatus.LIKE\n"
+        "    val hybridVolume by AppSettings.hybridVolume.collectAsStateWithLifecycle()\n",
+        "Hybrid Volume menu state",
+    )
+    menu = replace_once(
+        menu,
+        "        if (showSleepTimer || onLyricsOffset != null || onAutomixOverview != null || onCopyLog != null) {\n",
+        "        if (showSleepTimer || showHybridVolume || onLyricsOffset != null || onAutomixOverview != null || onCopyLog != null) {\n",
+        "include Hybrid Volume in the player-only menu group",
+    )
+    menu = replace_once(
+        menu,
+        "            if (showSleepTimer) {\n",
+        """            if (showHybridVolume) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
+                    Text(
+                        text = stringResource(R.string.hybrid_volume) + " · ${(hybridVolume * 100).toInt()}%",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = palette.onBackground,
+                    )
+                    ThinSlider(
+                        value = hybridVolume,
+                        onValueChange = AppSettings::setHybridVolume,
+                        idleHeight = 6.dp,
+                        activeHeight = 10.dp,
+                        activeColor = palette.accent,
+                        inactiveColor = palette.divider,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    )
+                }
+            }
+            if (showSleepTimer) {
+""",
+        "Hybrid Volume player menu slider",
+    )
+    menu_path.write_text(menu, encoding="utf-8")
+
+    activity_path = root / "app/src/main/java/com/music/bitchord/MainActivity.kt"
+    activity = activity_path.read_text(encoding="utf-8")
+    activity = replace_once(
+        activity,
+        "                showSleepTimer = fromPlayer && !fromQueue,\n",
+        "                showSleepTimer = fromPlayer && !fromQueue,\n"
+        "                showHybridVolume = fromPlayer && !fromQueue,\n",
+        "expose Hybrid Volume in the player overflow menu",
+    )
+    activity_path.write_text(activity, encoding="utf-8")
+
 
 def patch_routines(root: Path) -> None:
     settings_path = root / "app/src/main/java/com/music/bitchord/data/settings/AppSettings.kt"
@@ -1067,11 +1323,13 @@ def patch_routines(root: Path) -> None:
         settings,
         """enum class OutputPcmMode(val label: String) {
     PCM_16("16-bit PCM"),
+    PCM_24("24-bit PCM"),
     FLOAT_32("32-bit float"),
 }
 """,
         """enum class OutputPcmMode(val label: String) {
     PCM_16("16-bit PCM"),
+    PCM_24("24-bit PCM"),
     FLOAT_32("32-bit float"),
 }
 
@@ -1490,6 +1748,12 @@ def patch_synced_lyrics_editor(root: Path) -> None:
     lockscreen = lockscreen_path.read_text(encoding="utf-8")
     lockscreen = replace_once(
         lockscreen,
+        "private val LYRICS_SIDE_PADDING = 26.dp\n",
+        "private val LYRICS_SIDE_PADDING = 16.dp\n",
+        "lock-screen lyrics text gutter",
+    )
+    lockscreen = replace_once(
+        lockscreen,
         "import com.music.bitchord.data.lyrics.EmbeddedLyrics\n",
         "import com.music.bitchord.data.lyrics.CustomSyncedLyrics\nimport com.music.bitchord.data.lyrics.EmbeddedLyrics\n"
         "import com.music.bitchord.data.lyrics.LyricReffNavigator\n",
@@ -1646,14 +1910,16 @@ def patch_search_navigation(root: Path) -> None:
         settings,
         "    val outputPcmMode = MutableStateFlow(OutputPcmMode.PCM_16)\n",
         "    val outputPcmMode = MutableStateFlow(OutputPcmMode.PCM_16)\n"
-        "    val separateSearchTab = MutableStateFlow(true)\n",
+        "    val separateSearchTab = MutableStateFlow(true)\n"
+        "    val searchTabPosition = MutableStateFlow(4)\n",
         "search navigation preference state",
     )
     settings = replace_once(
         settings,
         "        hybridVolume.value = prefs.getFloat(KEY_HYBRID_VOLUME, 1f).coerceIn(0f, 1f)\n",
         "        hybridVolume.value = prefs.getFloat(KEY_HYBRID_VOLUME, 1f).coerceIn(0f, 1f)\n"
-        "        separateSearchTab.value = prefs.getBoolean(KEY_SEPARATE_SEARCH_TAB, true)\n",
+        "        separateSearchTab.value = prefs.getBoolean(KEY_SEPARATE_SEARCH_TAB, true)\n"
+        "        searchTabPosition.value = prefs.getInt(KEY_SEARCH_TAB_POSITION, 4).coerceIn(0, 4)\n",
         "search navigation preference restore",
     )
     settings = replace_once(
@@ -1665,6 +1931,12 @@ def patch_search_navigation(root: Path) -> None:
         prefs.edit().putBoolean(KEY_SEPARATE_SEARCH_TAB, value).apply()
     }
 
+    fun setSearchTabPosition(value: Int) {
+        val position = value.coerceIn(0, 4)
+        searchTabPosition.value = position
+        prefs.edit().putInt(KEY_SEARCH_TAB_POSITION, position).apply()
+    }
+
     fun setHybridVolume(value: Float) {
 """,
         "search navigation setter",
@@ -1673,7 +1945,8 @@ def patch_search_navigation(root: Path) -> None:
         settings,
         '    private const val KEY_HYBRID_VOLUME = "hybrid_volume"\n',
         '    private const val KEY_HYBRID_VOLUME = "hybrid_volume"\n'
-        '    private const val KEY_SEPARATE_SEARCH_TAB = "separate_search_tab"\n',
+        '    private const val KEY_SEPARATE_SEARCH_TAB = "separate_search_tab"\n'
+        '    private const val KEY_SEARCH_TAB_POSITION = "search_tab_position"\n',
         "search navigation preference key",
     )
     settings_path.write_text(settings, encoding="utf-8")
@@ -1684,7 +1957,8 @@ def patch_search_navigation(root: Path) -> None:
         sheet,
         "    val hybridVolume by AppSettings.hybridVolume.collectAsStateWithLifecycle()\n",
         "    val hybridVolume by AppSettings.hybridVolume.collectAsStateWithLifecycle()\n"
-        "    val separateSearchTab by AppSettings.separateSearchTab.collectAsStateWithLifecycle()\n",
+        "    val separateSearchTab by AppSettings.separateSearchTab.collectAsStateWithLifecycle()\n"
+        "    val searchTabPosition by AppSettings.searchTabPosition.collectAsStateWithLifecycle()\n",
         "search navigation UI state",
     )
     sheet = replace_once(
@@ -1707,6 +1981,19 @@ def patch_search_navigation(root: Path) -> None:
                     onSelect = { AppSettings.setSeparateSearchTab(it == 1) },
                     modifier = Modifier.padding(start = TEXT_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
+                if (separateSearchTab) {
+                    val searchPositionTitle = stringResource(R.string.search_tab_position)
+                    SliderRow(
+                        icon = SfIcons.FilterAlt,
+                        title = searchPositionTitle,
+                        subtitle = stringResource(R.string.search_tab_position_subtitle),
+                        value = "${searchTabPosition + 1}/5",
+                        sliderValue = searchTabPosition.toFloat(),
+                        onSliderValue = { AppSettings.setSearchTabPosition(it.roundToInt()) },
+                        valueRange = 0f..4f,
+                        steps = 3,
+                    )
+                }
             }
             val customFontTitle = stringResource(R.string.hybrid_custom_font)
 """,
@@ -1756,17 +2043,40 @@ def patch_search_navigation(root: Path) -> None:
             BottomTab(searchLabel, BitChordIcons.TabSearch),
         )
     }
-    val navigationTabs = remember(tabs, separateSearchTab) {
-        if (separateSearchTab) tabs else tabs.dropLast(1)
+    val navigationTabIds = remember(separateSearchTab, searchTabPosition) {
+        val order = mutableListOf(TAB_HOME, TAB_EXPLORE, TAB_RADIO, TAB_LIBRARY)
+        if (separateSearchTab) order.add(searchTabPosition.coerceIn(0, order.size), TAB_SEARCH)
+        order
     }
-    val selectedNavigationIndex = if (separateSearchTab) selectedTab else selectedTab.coerceAtMost(navigationTabs.lastIndex)
+    val navigationTabs = remember(tabs, navigationTabIds) { navigationTabIds.map(tabs::get) }
+    val selectedNavigationIndex = navigationTabIds.indexOf(selectedTab)
+        .takeIf { it >= 0 } ?: navigationTabIds.indexOf(lastNavigationTab).coerceAtLeast(0)
 """,
-        "combined or separate bottom search tab",
+        "configurable bottom search tab position",
     )
     main = main.replace("tabs = tabs,\n                            selectedIndex = selectedTab,", "tabs = navigationTabs,\n                            selectedIndex = selectedNavigationIndex,")
-    main = main.replace(
-        "val selectedNavigationIndex = if (separateSearchTab) selectedTab else selectedTab.coerceAtMost(navigationTabs.lastIndex)",
-        "val selectedNavigationIndex = if (separateSearchTab) selectedTab else if (selectedTab == TAB_SEARCH) lastNavigationTab else selectedTab",
+    main = replace_once(
+        main,
+        """                    val onTabSelected: (Int) -> Unit = { index ->
+                        navigator.clear()
+                        viewModel.closeMoodGenre()
+                        selectedTab = index
+
+                        // Every search tab tap resets the field, focuses it, and opens
+                        // the keyboard through SearchScreen's focus request.
+                        if (index == TAB_SEARCH) {
+""",
+        """                    val onTabSelected: (Int) -> Unit = { index ->
+                        val selectedId = navigationTabIds.getOrElse(index) { selectedTab }
+                        navigator.clear()
+                        viewModel.closeMoodGenre()
+                        selectedTab = selectedId
+
+                        // Every search tab tap resets the field, focuses it, and opens
+                        // the keyboard through SearchScreen's focus request.
+                        if (selectedId == TAB_SEARCH) {
+""",
+        "map the reordered bottom tabs to their original destinations",
     )
     main = replace_once(
         main,
@@ -1801,12 +2111,16 @@ def patch_search_navigation(root: Path) -> None:
         ("search_navigation_mode_subtitle", "Keep Search as a bottom tab or combine it into the top bar."),
         ("search_navigation_combined", "Combined"),
         ("search_navigation_separate", "Separate tab"),
+        ("search_tab_position", "Search tab position"),
+        ("search_tab_position_subtitle", "Drag to place Search among the bottom navigation tabs."),
     ]
     id_entries = [
         ("search_navigation_mode", "Navigasi pencarian"),
         ("search_navigation_mode_subtitle", "Satukan Pencarian di bilah atas atau tampilkan sebagai tab bawah."),
         ("search_navigation_combined", "Digabung"),
         ("search_navigation_separate", "Tab terpisah"),
+        ("search_tab_position", "Posisi tab Pencarian"),
+        ("search_tab_position_subtitle", "Geser untuk menempatkan Pencarian di antara tab navigasi bawah."),
     ]
     resources = root / "app/src/main/res"
     for locale_dir in [resources / "values", resources / "values-id", *sorted(resources.glob("values-*"))]:

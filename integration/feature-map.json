@@ -192,6 +192,20 @@
       "reason": "Float32 is requested on compatible shared speaker routes instead of being capped at PCM16; actual encoding/sample rate come from the configured AudioTrack, track/route changes clear stale measurements, and fallback is reported only when PCM16 was actually configured."
     },
     {
+      "id": "hybrid-pcm24-output",
+      "owner": "hybrid",
+      "status": "integrated",
+      "implementation": "scripts/apply_hybrid_music_features.py",
+      "reason": "Adds an explicit 24-bit PCM output preference alongside 16-bit and 32-bit float, using packed 24-bit only when direct profiles or the active route advertise support; unsupported routes continue through the measured PCM16 fallback."
+    },
+    {
+      "id": "hybrid-vivo-v23e-audio-compatibility",
+      "owner": "hybrid",
+      "status": "integrated",
+      "implementation": "scripts/apply_hybrid_music_features.py",
+      "reason": "Identifies Vivo V23e model V2116 and avoids requesting Float32 on its phone output route, while retaining route-advertised 24-bit output and safe PCM16 fallback. The compatibility guard is unit-tested; physical-device validation remains required."
+    },
+    {
       "id": "hybrid-manual-update-check",
       "owner": "hybrid",
       "status": "integrated",
@@ -210,7 +224,7 @@
       "owner": "hybrid",
       "status": "integrated",
       "implementation": "scripts/apply_hybrid_music_features.py",
-      "reason": "Provides listening routines that apply EQ, playback speed and app-level volume, with the volume persisted independently of Android's system volume."
+      "reason": "Provides listening routines that apply EQ, playback speed and app-level volume, with the volume persisted independently of Android's system volume and adjustable from the player overflow menu."
     },
     {
       "id": "hybrid-synced-lyrics-editor-and-reff-navigation",
@@ -224,7 +238,7 @@
       "owner": "hybrid",
       "status": "integrated",
       "implementation": "scripts/apply_hybrid_music_features.py",
-      "reason": "Adds Cinema, Vinyl, Poster, Minimal and Giant presets plus a Custom mode composed from clock and artwork settings."
+      "reason": "Adds Cinema, Vinyl, Poster, Minimal and Giant presets plus a Custom mode composed from clock and artwork settings; the lock-screen lyrics use the shared animated lyric panel with a refined side gutter."
     },
     {
       "id": "hybrid-equalizer-basic-pro",
@@ -238,7 +252,7 @@
       "owner": "hybrid",
       "status": "integrated",
       "implementation": "scripts/apply_hybrid_music_features.py",
-      "reason": "Lets users keep Search as a bottom tab or combine it into a top-bar action while preserving tab selection and search focus."
+      "reason": "Lets users keep Search as a bottom tab, place it at any of the five bottom-navigation positions with a persistent slider, or combine it into a top-bar action while preserving tab destinations and search focus."
     },
     {
       "id": "hybrid-bottom-tab-swipe-and-motion",

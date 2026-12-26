@@ -58,7 +58,7 @@ def patch_kmp_library(root: Path, relative: str, namespace: str, old_android_blo
 """
     source = replace_once(source, old_target, new_target, f"{relative}: KMP Android target")
     source = replace_once(source, old_android_block, "", f"{relative}: remove legacy Android extension")
-    path.write_text(source, encoding="utf-8")
+    path.write_text(source.rstrip() + "\n", encoding="utf-8")
 
 
 def main() -> int:
