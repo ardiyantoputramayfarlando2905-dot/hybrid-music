@@ -84,8 +84,8 @@ def patch_float_output(root: Path) -> None:
         policy,
         "    /**\n     * Route-aware float output decision.\n",
         """    internal fun isVivoV23e(
-        model: String = Build.MODEL,
-        manufacturer: String = Build.MANUFACTURER,
+        model: String = Build.MODEL.orEmpty(),
+        manufacturer: String = Build.MANUFACTURER.orEmpty(),
     ): Boolean = model.equals("V2116", ignoreCase = true) &&
         manufacturer.equals("vivo", ignoreCase = true)
 
@@ -119,8 +119,8 @@ def patch_float_output(root: Path) -> None:
         policy,
         "        bluetoothCodecBitDepth: Int? = null,\n    ): Boolean {\n",
         "        bluetoothCodecBitDepth: Int? = null,\n"
-        "        deviceModel: String = Build.MODEL,\n"
-        "        deviceManufacturer: String = Build.MANUFACTURER,\n"
+        "        deviceModel: String = Build.MODEL.orEmpty(),\n"
+        "        deviceManufacturer: String = Build.MANUFACTURER.orEmpty(),\n"
         "    ): Boolean {\n",
         "inject Vivo device identity into output policy",
     )
