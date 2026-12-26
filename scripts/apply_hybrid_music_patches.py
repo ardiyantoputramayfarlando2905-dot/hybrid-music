@@ -43,6 +43,17 @@ def main() -> int:
 """,
         "mandatory GitHub asset checksum verification",
     )
+    source = replace_once(
+        source,
+        """     * Checks a finished download against the size and SHA-256 GitHub published
+     * for the asset. Returns what is wrong with it, or null if it is fine (or
+     * the release published nothing to check against).
+""",
+        """     * Checks a finished download against the release size and required SHA-256.
+     * Returns a validation failure, or null only when both checks pass.
+""",
+        "required checksum contract documentation",
+    )
 
     old_archive_check = """        val archive = runCatching { context.packageManager.getPackageArchiveInfo(file.absolutePath, 0) }.getOrNull()
         if (!isExpectedPackage(archive?.packageName, context.packageName)) {
@@ -253,6 +264,12 @@ class HybridMusicInstallReceiver : BroadcastReceiver() {
             AppUpdateChecker.verifyDownload(null, null, file)?.contains("SHA-256") == true,
         )""",
         "test requires an explicit release checksum",
+    )
+    test_source = replace_once(
+        test_source,
+        "        assertTrue(AppUpdateChecker.verifyDownload(payload.size + 1L, null, file)!!.contains(\"size\"))",
+        "        assertTrue(AppUpdateChecker.verifyDownload(payload.size + 1L, sha256(payload), file)!!.contains(\"size\"))",
+        "size mismatch test supplies a valid digest to reach size validation",
     )
     if "signerCompatibilityRequiresTheInstalledCertificate" not in test_source:
         closing = test_source.rfind("\n}")
