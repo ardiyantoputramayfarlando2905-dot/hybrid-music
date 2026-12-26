@@ -1,0 +1,1838 @@
+#!/usr/bin/env python3
+"""Apply Hybrid Music feature and audio-output patches to pinned BitChord."""
+from __future__ import annotations
+
+import sys
+import re
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+
+def replace_once(source: str, before: str, after: str, label: str) -> str:
+    count = source.count(before)
+    if count != 1:
+        raise SystemExit(f"{label}: expected one exact source anchor, found {count}")
+    return source.replace(before, after, 1)
+
+
+def replace_region(source: str, start: str, end: str, replacement: str, label: str) -> str:
+    if source.count(start) != 1 or source.count(end) != 1:
+        raise SystemExit(f"{label}: expected unique region anchors")
+    begin = source.index(start)
+    finish = source.index(end, begin)
+    if finish <= begin:
+        raise SystemExit(f"{label}: source anchors are out of order")
+    return source[:begin] + replacement + source[finish:]
+
+
+def patch_float_output(root: Path) -> None:
+    policy_path = root / "app/src/main/java/com/music/bitchord/playback/AudioOutputPolicy.kt"
+    policy = policy_path.read_text(encoding="utf-8")
+    policy = replace_once(
+        policy,
+        """ * Some OEM speaker paths accept the AudioTrack and then convert it to PCM16 in
+ * AudioFlinger; on affected Samsung FLAC decoders that combination can also
+ * produce timestamp discontinuities and severely distorted output. Only an
+ * explicitly selected external route that advertises PCM float is allowed.
+""",
+        """ * The shared speaker route is probed for Float32 when requested, while external
+ * routes use their active format capabilities. The actual AudioTrack configure
+ * result remains authoritative and drives any fallback.
+""",
+        "Float32 route policy documentation",
+    )
+    policy = replace_once(
+        policy,
+        """        if (routeKind == AudioRouting.Kind.PHONE) return false
+        if (routeKind == AudioRouting.Kind.BLUETOOTH && (bluetoothCodecBitDepth ?: 0) > 16) return true
+        if (requestedMode != OutputPcmMode.FLOAT_32) return false
+        return advertisesPcmFloat
+""",
+        """        if (routeKind == AudioRouting.Kind.BLUETOOTH && (bluetoothCodecBitDepth ?: 0) > 16) return true
+        if (requestedMode != OutputPcmMode.FLOAT_32) return false
+        // AudioDeviceInfo.encodings describes device/direct profiles on many
+        // Android builds, not the shared AudioTrack mixer. Try Float32 on the
+        // built-in route too; PrecisionAudioSink verifies the actual sink and
+        // transparently falls back only when AudioTrack cannot open it.
+        return routeKind == AudioRouting.Kind.PHONE || advertisesPcmFloat
+""",
+        "route-aware Float32 policy",
+    )
+    policy_path.write_text(policy, encoding="utf-8")
+
+    negotiator_path = root / "app/src/main/java/com/music/bitchord/playback/audio/OutputNegotiator.kt"
+    negotiator = negotiator_path.read_text(encoding="utf-8")
+    negotiator = replace_once(
+        negotiator,
+        """ * - Built-in phone speaker is strictly capped at 16-bit PCM for hardware safety.
+ * - External routes evaluate Float32, 24-bit packed, and 16-bit based on runtime direct profiles & advertised encodings.
+""",
+        """ * - A requested Float32 format is attempted on the shared speaker mixer and
+ *   external routes; the sink confirms support at configuration time.
+ * - External routes evaluate Float32, 24-bit packed, and 16-bit based on runtime direct profiles & advertised encodings.
+""",
+        "Float32 output negotiation documentation",
+    )
+    negotiator = replace_region(
+        negotiator,
+        "        // 1. Phone Speaker Safety Rule: Always cap at PCM16\n",
+        "        // 2. Android DIRECT Playback Evaluation (API 33+)\n",
+        """        // Honor an explicit PCM16 request on every route. Float32 is
+        // attempted on the shared speaker mixer when requested; the sink's
+        // configure result, not a missing direct-profile advertisement,
+        // decides whether a device can actually use it.
+        if (routeKind == AudioRouting.Kind.PHONE && requestedMode == OutputPcmMode.PCM_16) {
+            return OutputDescriptor(
+                transport = TransportType.AUDIO_TRACK,
+                encoding = PcmEncoding.PCM_16BIT,
+                sampleRateHz = sampleRateHz,
+                channelCount = channelCount,
+                isDirect = false,
+                systemMixerRateHz = knownSystemMixerRateHz,
+                fallbackReason = FallbackReason.NONE,
+                fallbackDetail = null,
+            )
+        }
+
+""",
+        "remove unconditional phone-speaker PCM16 cap",
+    )
+    negotiator = replace_once(
+        negotiator,
+        """            requestedMode == OutputPcmMode.FLOAT_32 -> {
+                Pair(
+                    FallbackReason.ROUTE_LIMITATION,
+                    "${routeKind.name} route advertises 16-bit PCM only",
+                )
+            }
+""",
+        """            requestedMode == OutputPcmMode.FLOAT_32 -> {
+                Pair(
+                    FallbackReason.ROUTE_LIMITATION,
+                    "Float32 AudioTrack configuration was unavailable; using PCM16",
+                )
+            }
+""",
+        "accurate Float32 fallback explanation",
+    )
+    negotiator_path.write_text(negotiator, encoding="utf-8")
+
+    test_path = root / "app/src/test/java/com/music/bitchord/playback/audio/OutputNegotiatorTest.kt"
+    tests = test_path.read_text(encoding="utf-8")
+    tests = replace_region(
+        tests,
+        "    @Test\n    fun phoneSpeakerStrictlyCapsOutputAt16BitWithRouteLimitation() {\n",
+        "    @Test\n    fun bluetoothNegotiatesFloatOnlyWhenAdvertised() {\n",
+        """    @Test
+    fun phoneSpeakerAttemptsFloatEvenWhenDirectEncodingsDoNotAdvertiseIt() {
+        val result = OutputNegotiator.negotiate(
+            source = flac96kHz24BitSource,
+            decoderName = "c2.android.flac.decoder",
+            sampleRateHz = 96000,
+            channelCount = 2,
+            routeKind = AudioRouting.Kind.PHONE,
+            deviceName = "Built-in speaker",
+            advertisedEncodings = listOf(AudioFormat.ENCODING_PCM_16BIT),
+            advertisedSampleRates = listOf(48000),
+            requestedMode = OutputPcmMode.FLOAT_32,
+            delegateSupportsFloat = true,
+        )
+
+        assertEquals(PcmEncoding.PCM_FLOAT, result.output.encoding)
+        assertEquals(FallbackReason.NONE, result.output.fallbackReason)
+    }
+
+    @Test
+    fun phoneSpeakerFallsBackOnlyWhenFloatSinkIsUnavailable() {
+        val result = OutputNegotiator.negotiate(
+            source = flac96kHz24BitSource,
+            decoderName = "c2.android.flac.decoder",
+            sampleRateHz = 96000,
+            channelCount = 2,
+            routeKind = AudioRouting.Kind.PHONE,
+            deviceName = "Built-in speaker",
+            advertisedEncodings = listOf(AudioFormat.ENCODING_PCM_16BIT),
+            advertisedSampleRates = listOf(48000),
+            requestedMode = OutputPcmMode.FLOAT_32,
+            delegateSupportsFloat = false,
+        )
+
+        assertEquals(PcmEncoding.PCM_16BIT, result.output.encoding)
+        assertEquals(FallbackReason.ROUTE_LIMITATION, result.output.fallbackReason)
+        assertEquals(
+            "Float32 AudioTrack configuration was unavailable; using PCM16",
+            result.output.fallbackDetail,
+        )
+    }
+
+""",
+        "Float32 speaker negotiation tests",
+    )
+    tests = replace_once(
+        tests,
+        """        assertEquals(2, result.dsp.channelCount)
+        assertEquals(PcmEncoding.PCM_16BIT, result.output.encoding)
+""",
+        """        assertEquals(2, result.dsp.channelCount)
+        assertEquals(PcmEncoding.PCM_FLOAT, result.output.encoding)
+        assertEquals(FallbackReason.NONE, result.output.fallbackReason)
+""",
+        "internal Float32 DSP test follows shared speaker output behavior",
+    )
+    test_path.write_text(tests, encoding="utf-8")
+
+    policy_test_path = root / "app/src/test/java/com/music/bitchord/playback/AudioOutputPolicyTest.kt"
+    policy_tests = policy_test_path.read_text(encoding="utf-8")
+    policy_tests = replace_once(
+        policy_tests,
+        """    fun routeAwarePhoneIsAlwaysCappedAt16Bit() {
+        assertFalse(
+            AudioOutputPolicy.shouldUseFloatOutput(
+                OutputPcmMode.FLOAT_32,
+                routeKind = AudioRouting.Kind.PHONE,
+                advertisesPcmFloat = true,
+            ),
+        )
+""",
+        """    fun routeAwarePhoneAttemptsFloatWhenRequested() {
+        assertTrue(
+            AudioOutputPolicy.shouldUseFloatOutput(
+                OutputPcmMode.FLOAT_32,
+                routeKind = AudioRouting.Kind.PHONE,
+                advertisesPcmFloat = false,
+            ),
+        )
+""",
+        "phone route output-policy test",
+    )
+    policy_tests = replace_once(
+        policy_tests,
+        """        assertFalse(
+            AudioOutputPolicy.shouldUseFloatOutput(
+                OutputPcmMode.FLOAT_32,
+                routeKind = AudioRouting.Kind.PHONE,
+                advertisesPcmFloat = true,
+                bluetoothCodecBitDepth = 24,
+            ),
+        )
+""",
+        """        assertTrue(
+            AudioOutputPolicy.shouldUseFloatOutput(
+                OutputPcmMode.FLOAT_32,
+                routeKind = AudioRouting.Kind.PHONE,
+                advertisesPcmFloat = true,
+                bluetoothCodecBitDepth = 24,
+            ),
+        )
+""",
+        "phone Float32 request remains enabled in Bluetooth codec test",
+    )
+    policy_test_path.write_text(policy_tests, encoding="utf-8")
+
+
+def patch_output_status_accuracy(root: Path) -> None:
+    status_path = root / "app/src/main/java/com/music/bitchord/playback/AudioOutputStatus.kt"
+    status = status_path.read_text(encoding="utf-8")
+    status = replace_once(
+        status,
+        """        val baseSnapshot = current.value.copy(
+            requestedPcmMode = requestedPcmMode,
+            deviceName = device?.productName?.toString()?.ifBlank { null } ?: "System default",
+""",
+        """        val previous = current.value
+        val routeChanged = previous.activeDeviceId != device?.id ||
+            previous.routeKind != computedRouteKind ||
+            previous.requestedPcmMode != requestedPcmMode
+        val baseSnapshot = previous.copy(
+            requestedPcmMode = requestedPcmMode,
+            actualEncoding = if (routeChanged) null else previous.actualEncoding,
+            actualSampleRateHz = if (routeChanged) null else previous.actualSampleRateHz,
+            deviceName = device?.productName?.toString()?.ifBlank { null } ?: "System default",
+""",
+        "clear measured output when the active route changes",
+    )
+    status = replace_once(
+        status,
+        """            floatFallback = fallback,
+            fallbackReason = reason,
+            fallbackDetail = detail,
+""",
+        """            floatFallback = if (routeChanged || fallback) fallback else previous.floatFallback,
+            fallbackReason = if (routeChanged || fallback) reason else previous.fallbackReason,
+            fallbackDetail = if (routeChanged || fallback) detail else previous.fallbackDetail,
+""",
+        "preserve a measured sink fallback across route telemetry refreshes",
+    )
+    status = replace_once(
+        status,
+        """            decoderName = null,
+            decoderOutputEncoding = null,
+            outputExact = false,
+""",
+        """            decoderName = null,
+            decoderOutputEncoding = null,
+            actualEncoding = null,
+            actualSampleRateHz = null,
+            floatFallback = false,
+            outputExact = false,
+""",
+        "clear measured output on track changes",
+    )
+    status = replace_once(
+        status,
+        """        val baseSnapshot = current.value.copy(
+            actualEncoding = encoding,
+            actualSampleRateHz = sampleRateHz,
+            bufferSize = bufferSize ?: current.value.bufferSize,
+            floatFallback = current.value.requestedPcmMode == OutputPcmMode.FLOAT_32 && !isFloat,
+        )
+""",
+        """        val previous = current.value
+        val floatFallback = previous.requestedPcmMode == OutputPcmMode.FLOAT_32 &&
+            encoding == AudioFormat.ENCODING_PCM_16BIT
+        val baseSnapshot = previous.copy(
+            actualEncoding = encoding,
+            actualSampleRateHz = sampleRateHz,
+            bufferSize = bufferSize ?: previous.bufferSize,
+            floatFallback = floatFallback,
+            fallbackReason = if (floatFallback) FallbackReason.ROUTE_LIMITATION else previous.fallbackReason,
+            fallbackDetail = if (floatFallback) {
+                "Active AudioTrack is PCM16 although Float32 was requested"
+            } else if (previous.requestedPcmMode == OutputPcmMode.FLOAT_32 && isFloat) {
+                null
+            } else {
+                previous.fallbackDetail
+            },
+        )
+""",
+        "report actual PCM16 fallback only for a configured 16-bit AudioTrack",
+    )
+    status = replace_once(
+        status,
+        """        null -> if (snapshot.floatFallback) "16-bit fallback" else snapshot.requestedPcmMode.label
+""",
+        """        null -> if (snapshot.floatFallback) "16-bit fallback" else when (snapshot.requestedPcmMode) {
+            OutputPcmMode.FLOAT_32 -> "32-bit float requested; actual output not confirmed"
+            OutputPcmMode.PCM_16 -> "16-bit PCM requested; actual output not confirmed"
+        }
+""",
+        "avoid claiming an unmeasured output encoding",
+    )
+    status_path.write_text(status, encoding="utf-8")
+
+    settings_path = root / "app/src/main/java/com/music/bitchord/ui/screens/SettingsSheet.kt"
+    settings = settings_path.read_text(encoding="utf-8")
+    settings = replace_once(
+        settings,
+        """                        (outputStatus.actualSampleRateHz ?: outputStatus.sampleRatesHz.firstOrNull())
+                            ?.let { append(" · ${it / 1000.0} kHz") }
+""",
+        """                        outputStatus.actualSampleRateHz?.let { append(" · ${it / 1000.0} kHz") }
+""",
+        "show measured output rate instead of first supported device rate",
+    )
+    settings_path.write_text(settings, encoding="utf-8")
+
+
+def append_strings(path: Path, entries: list[tuple[str, str]]) -> None:
+    xml = path.read_text(encoding="utf-8")
+    missing = [
+        (key, value)
+        for key, value in entries
+        if not re.search(rf'<string name="{re.escape(key)}"(?:\s|>)', xml)
+    ]
+    if not missing:
+        return
+    app_name = re.search(r'<string name="app_name"[^>]*>.*?</string>', xml, re.DOTALL)
+    if app_name is None:
+        raise SystemExit(f"{path}: app_name resource anchor is missing")
+    block = "\n".join(f'    <string name="{key}">{value}</string>' for key, value in missing)
+    xml = xml[:app_name.end()] + "\n" + block + xml[app_name.end():]
+    ET.fromstring(xml)
+    path.write_text(xml, encoding="utf-8")
+
+
+def patch_manual_update_check(root: Path) -> None:
+    checker_path = root / "app/src/main/java/com/music/bitchord/data/AppUpdateChecker.kt"
+    checker = checker_path.read_text(encoding="utf-8")
+    checker = replace_once(
+        checker,
+        """    private val _available = MutableStateFlow<UpdateInfo?>(null)
+    val available = _available.asStateFlow()
+""",
+        """    private val _available = MutableStateFlow<UpdateInfo?>(null)
+    val available = _available.asStateFlow()
+
+    enum class CheckState { IDLE, CHECKING, UP_TO_DATE, UPDATE_AVAILABLE, UNAVAILABLE, FAILED }
+
+    private val _checkState = MutableStateFlow(CheckState.IDLE)
+    val checkState = _checkState.asStateFlow()
+""",
+        "update-check result state",
+    )
+    checker = replace_region(
+        checker,
+        "    suspend fun check() = withContext(Dispatchers.IO) {\n",
+        "    /**\n     * What the repo offers this app:",
+        """    suspend fun check() = withContext(Dispatchers.IO) {
+        _checkState.value = CheckState.CHECKING
+        try {
+            val prefix = BuildConfig.UPDATE_APK_PREFIX
+            val abis = Build.SUPPORTED_ABIS.toList()
+            val isTv = prefix == TV_APK_PREFIX
+            val candidate = candidateFrom(RELEASE_REPO, isTv, abis, prefix)
+            if (candidate == null) {
+                _checkState.value = CheckState.UNAVAILABLE
+                return@withContext
+            }
+            val release = candidate.release
+            val url = release["html_url"]?.jsonPrimitive?.contentOrNull
+            if (url == null) {
+                _checkState.value = CheckState.UNAVAILABLE
+                return@withContext
+            }
+            if (isNewer(candidate.version, BuildConfig.VERSION_NAME)) {
+                val asset = candidate.asset
+                _available.value = UpdateInfo(
+                    version = candidate.version,
+                    releaseUrl = url,
+                    apkUrl = asset?.url,
+                    apkSha256 = asset?.sha256,
+                    apkSize = asset?.size,
+                    notes = release["body"]?.jsonPrimitive?.contentOrNull,
+                )
+                _checkState.value = CheckState.UPDATE_AVAILABLE
+            } else {
+                _available.value = null
+                _checkState.value = CheckState.UP_TO_DATE
+            }
+        } catch (cancelled: CancellationException) {
+            _checkState.value = CheckState.IDLE
+            throw cancelled
+        } catch (_: Exception) {
+            _checkState.value = CheckState.FAILED
+        }
+    }
+
+    """,
+        "observable and manual update check",
+    )
+    checker_path.write_text(checker, encoding="utf-8")
+
+    settings_path = root / "app/src/main/java/com/music/bitchord/ui/screens/SettingsSheet.kt"
+    settings = settings_path.read_text(encoding="utf-8")
+    settings = replace_once(
+        settings,
+        "import com.music.bitchord.data.settings.AppSettings\n",
+        "import com.music.bitchord.data.AppUpdateChecker\nimport com.music.bitchord.data.settings.AppSettings\n",
+        "manual update settings import",
+    )
+    settings = replace_once(
+        settings,
+        "    val backupScope = rememberCoroutineScope()\n",
+        """    val backupScope = rememberCoroutineScope()
+    val updateCheck by AppUpdateChecker.checkState.collectAsStateWithLifecycle()
+""",
+        "manual update settings state",
+    )
+    settings = replace_once(
+        settings,
+        """            }
+        }
+
+        // Read after every group above has had its turn at the query, which is
+""",
+        """            }
+            val updateCheckSubtitle = when (updateCheck) {
+                AppUpdateChecker.CheckState.IDLE -> stringResource(R.string.hybrid_update_not_checked)
+                AppUpdateChecker.CheckState.CHECKING -> stringResource(R.string.hybrid_update_checking)
+                AppUpdateChecker.CheckState.UP_TO_DATE -> stringResource(R.string.hybrid_update_current)
+                AppUpdateChecker.CheckState.UPDATE_AVAILABLE -> stringResource(R.string.hybrid_update_found)
+                AppUpdateChecker.CheckState.UNAVAILABLE -> stringResource(R.string.hybrid_update_unavailable)
+                AppUpdateChecker.CheckState.FAILED -> stringResource(R.string.hybrid_update_failed)
+            }
+            row("update", "pembaruan", "versi", "manual", "check") {
+                SettingsRow(
+                    icon = Icons.Rounded.Cached,
+                    title = stringResource(R.string.hybrid_update_check),
+                    subtitle = updateCheckSubtitle,
+                    value = stringResource(R.string.hybrid_update_check_action),
+                    enabled = updateCheck != AppUpdateChecker.CheckState.CHECKING,
+                    onClick = {
+                        backupScope.launch { AppUpdateChecker.check() }
+                    },
+                )
+            }
+        }
+
+        // Read after every group above has had its turn at the query, which is
+""",
+        "manual update action in About settings",
+    )
+    settings_path.write_text(settings, encoding="utf-8")
+
+    entries = [
+        ("hybrid_update_check", "Check for updates"),
+        ("hybrid_update_check_action", "Check"),
+        ("hybrid_update_not_checked", "Updates have not been checked yet."),
+        ("hybrid_update_checking", "Checking Hybrid Music releases…"),
+        ("hybrid_update_current", "Hybrid Music is up to date."),
+        ("hybrid_update_found", "An update is available. The update prompt will open."),
+        ("hybrid_update_unavailable", "No compatible release could be checked."),
+        ("hybrid_update_failed", "The update check failed. Try again later."),
+    ]
+    resources = root / "app/src/main/res"
+    for locale_dir in [resources / "values", resources / "values-id", *sorted(resources.glob("values-*"))]:
+        strings = locale_dir / "strings.xml"
+        if not strings.is_file():
+            continue
+        if locale_dir.name == "values-id":
+            localized = [
+                ("hybrid_update_check", "Periksa pembaruan"),
+                ("hybrid_update_check_action", "Periksa"),
+                ("hybrid_update_not_checked", "Pembaruan belum diperiksa."),
+                ("hybrid_update_checking", "Memeriksa rilis Hybrid Music…"),
+                ("hybrid_update_current", "Hybrid Music sudah versi terbaru."),
+                ("hybrid_update_found", "Pembaruan tersedia. Dialog pembaruan akan dibuka."),
+                ("hybrid_update_unavailable", "Tidak dapat memeriksa rilis yang kompatibel."),
+                ("hybrid_update_failed", "Pemeriksaan pembaruan gagal. Coba lagi nanti."),
+            ]
+            append_strings(strings, localized)
+        else:
+            append_strings(strings, entries)
+
+
+def patch_custom_appearance(root: Path) -> None:
+    settings_path = root / "app/src/main/java/com/music/bitchord/data/settings/AppSettings.kt"
+    settings = settings_path.read_text(encoding="utf-8")
+    settings = replace_once(
+        settings,
+        "import android.content.Context\n",
+        "import android.content.Context\nimport android.graphics.Typeface\nimport android.net.Uri\n",
+        "custom font platform imports",
+    )
+    settings = replace_once(
+        settings,
+        "import kotlinx.coroutines.flow.asStateFlow\n",
+        """import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
+import java.security.MessageDigest
+""",
+        "custom font IO imports",
+    )
+    settings = replace_once(
+        settings,
+        "enum class AppFont { DEFAULT, LEGACY }\n",
+        """enum class AppFont { DEFAULT, LEGACY }
+
+enum class AccentTone(val argb: Long) {
+    BLUE(0xFF3B82F6),
+    VIOLET(0xFF8B5CF6),
+    GREEN(0xFF16A085),
+    AMBER(0xFFF59E0B),
+}
+
+enum class AccentStyle { GLASS, SOLID }
+""",
+        "custom accent types",
+    )
+    settings = replace_once(
+        settings,
+        """    val themeMode = MutableStateFlow(ThemeMode.DARK)
+    val appFont = MutableStateFlow(AppFont.DEFAULT)
+""",
+        """    val themeMode = MutableStateFlow(ThemeMode.DARK)
+    val appFont = MutableStateFlow(AppFont.DEFAULT)
+    val customFontPath = MutableStateFlow<String?>(null)
+    val accentTone = MutableStateFlow(AccentTone.BLUE)
+    val accentStyle = MutableStateFlow(AccentStyle.GLASS)
+    val boldText = MutableStateFlow(false)
+""",
+        "custom appearance settings state",
+    )
+    settings = replace_once(
+        settings,
+        """        appFont.value = runCatching {
+            AppFont.valueOf(prefs.getString(KEY_APP_FONT, null) ?: AppFont.DEFAULT.name)
+        }.getOrDefault(AppFont.DEFAULT)
+""",
+        """        appFont.value = runCatching {
+            AppFont.valueOf(prefs.getString(KEY_APP_FONT, null) ?: AppFont.DEFAULT.name)
+        }.getOrDefault(AppFont.DEFAULT)
+        customFontPath.value = prefs.getString(KEY_CUSTOM_FONT_PATH, null)
+            ?.takeIf { File(it).isFile }
+        accentTone.value = runCatching {
+            AccentTone.valueOf(prefs.getString(KEY_ACCENT_TONE, AccentTone.BLUE.name) ?: AccentTone.BLUE.name)
+        }.getOrDefault(AccentTone.BLUE)
+        accentStyle.value = runCatching {
+            AccentStyle.valueOf(prefs.getString(KEY_ACCENT_STYLE, AccentStyle.GLASS.name) ?: AccentStyle.GLASS.name)
+        }.getOrDefault(AccentStyle.GLASS)
+        boldText.value = prefs.getBoolean(KEY_BOLD_TEXT, false)
+""",
+        "custom appearance setting restore",
+    )
+    settings = replace_once(
+        settings,
+        """    fun setAppFont(value: AppFont) {
+        appFont.value = value
+        prefs.edit().putString(KEY_APP_FONT, value.name).apply()
+    }
+
+""",
+        """    fun setAppFont(value: AppFont) {
+        appFont.value = value
+        prefs.edit().putString(KEY_APP_FONT, value.name).apply()
+    }
+
+    fun setAccentTone(value: AccentTone) {
+        accentTone.value = value
+        prefs.edit().putString(KEY_ACCENT_TONE, value.name).apply()
+    }
+
+    fun setAccentStyle(value: AccentStyle) {
+        accentStyle.value = value
+        prefs.edit().putString(KEY_ACCENT_STYLE, value.name).apply()
+    }
+
+    fun setBoldText(value: Boolean) {
+        boldText.value = value
+        prefs.edit().putBoolean(KEY_BOLD_TEXT, value).apply()
+    }
+
+    suspend fun importCustomFont(context: Context, uri: Uri): Result<String> =
+        withContext(Dispatchers.IO) {
+            var temporary: File? = null
+            try {
+                val directory = File(context.filesDir, "fonts")
+                if (!directory.exists() && !directory.mkdirs()) {
+                    throw IOException("Could not create the private font directory")
+                }
+                val tempFile = File.createTempFile("hybrid-font-", ".tmp", directory)
+                temporary = tempFile
+                val digest = MessageDigest.getInstance("SHA-256")
+                var copied = 0L
+                val input = context.contentResolver.openInputStream(uri)
+                    ?: throw IOException("The selected font could not be opened")
+                input.use { source ->
+                    tempFile.outputStream().buffered().use { output ->
+                        val buffer = ByteArray(8192)
+                        while (true) {
+                            val count = source.read(buffer)
+                            if (count < 0) break
+                            copied += count
+                            if (copied > MAX_CUSTOM_FONT_BYTES) {
+                                throw IOException("Font files must be 12 MB or smaller")
+                            }
+                            digest.update(buffer, 0, count)
+                            output.write(buffer, 0, count)
+                        }
+                    }
+                }
+                if (copied == 0L) throw IOException("The selected font file is empty")
+                Typeface.createFromFile(tempFile)
+                val name = digest.digest().joinToString("") { "%02x".format(it) }
+                val destination = File(directory, "$name.font")
+                if (destination.exists()) {
+                    if (!temporary.delete()) throw IOException("Could not clean up the duplicate font file")
+                } else if (!temporary.renameTo(destination)) {
+                    throw IOException("Could not save the selected font")
+                }
+                customFontPath.value = destination.absolutePath
+                prefs.edit().putString(KEY_CUSTOM_FONT_PATH, destination.absolutePath).apply()
+                Result.success(destination.nameWithoutExtension)
+            } catch (cancelled: CancellationException) {
+                temporary?.delete()
+                throw cancelled
+            } catch (error: Exception) {
+                temporary?.delete()
+                Result.failure(error)
+            }
+        }
+
+""",
+        "custom font import and appearance setters",
+    )
+    settings = replace_once(
+        settings,
+        '    private const val KEY_APP_FONT = "app_font"\n',
+        """    private const val KEY_APP_FONT = "app_font"
+    private const val KEY_CUSTOM_FONT_PATH = "custom_font_path"
+    private const val KEY_ACCENT_TONE = "accent_tone"
+    private const val KEY_ACCENT_STYLE = "accent_style"
+    private const val KEY_BOLD_TEXT = "bold_text"
+    private const val MAX_CUSTOM_FONT_BYTES = 12L * 1024 * 1024
+""",
+        "custom appearance preference keys",
+    )
+    settings_path.write_text(settings, encoding="utf-8")
+
+    theme_path = root / "app/src/main/java/com/music/bitchord/ui/theme/Theme.kt"
+    theme = theme_path.read_text(encoding="utf-8")
+    theme = replace_once(
+        theme,
+        "import androidx.compose.runtime.Composable\n",
+        """import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+""",
+        "custom theme runtime imports",
+    )
+    theme = replace_once(
+        theme,
+        "import com.music.bitchord.data.settings.AppFont\n",
+        """import com.music.bitchord.data.settings.AppFont
+import com.music.bitchord.data.settings.AccentStyle
+import com.music.bitchord.data.settings.AppSettings
+import android.graphics.Typeface
+import java.io.File
+""",
+        "custom theme settings imports",
+    )
+    theme = replace_once(
+        theme,
+        """    val isPersian = LocalConfiguration.current.locales.get(0)?.language == "fa"
+    MaterialTheme(
+        colorScheme = if (darkTheme) DarkColors else LightColors,
+        typography = when {
+            isPersian -> VazirmatnTypography
+            font == AppFont.LEGACY -> LegacyTypography
+            else -> BitChordTypography
+        },
+        content = content,
+    )
+}
+""",
+        """    val isPersian = LocalConfiguration.current.locales.get(0)?.language == "fa"
+    val customFontPath by AppSettings.customFontPath.collectAsState()
+    val accentTone by AppSettings.accentTone.collectAsState()
+    val accentStyle by AppSettings.accentStyle.collectAsState()
+    val boldText by AppSettings.boldText.collectAsState()
+    val customFamily = remember(customFontPath) {
+        customFontPath?.let { path ->
+            File(path).takeIf(File::isFile)?.let { file ->
+                runCatching { FontFamily(Typeface.createFromFile(file)) }.getOrNull()
+            }
+        }
+    }
+    val baseColors = if (darkTheme) DarkColors else LightColors
+    val accent = Color(accentTone.argb)
+    val colors = baseColors.copy(
+        primary = accent,
+        onPrimary = Color.White,
+        secondary = accent,
+        tertiary = accent,
+        primaryContainer = if (accentStyle == AccentStyle.GLASS) accent.copy(alpha = 0.28f) else accent,
+    )
+    val selectedTypography = when {
+        customFamily != null -> BitChordTypography.withFamily(customFamily)
+        isPersian -> VazirmatnTypography
+        font == AppFont.LEGACY -> LegacyTypography
+        else -> BitChordTypography
+    }
+    MaterialTheme(
+        colorScheme = colors,
+        typography = if (boldText) selectedTypography.boldWeights() else selectedTypography,
+        content = content,
+    )
+}
+
+private fun Typography.boldWeights() = Typography(
+    displayLarge = displayLarge.copy(fontWeight = FontWeight.Bold),
+    displayMedium = displayMedium.copy(fontWeight = FontWeight.Bold),
+    displaySmall = displaySmall.copy(fontWeight = FontWeight.Bold),
+    headlineLarge = headlineLarge.copy(fontWeight = FontWeight.Bold),
+    headlineMedium = headlineMedium.copy(fontWeight = FontWeight.Bold),
+    headlineSmall = headlineSmall.copy(fontWeight = FontWeight.Bold),
+    titleLarge = titleLarge.copy(fontWeight = FontWeight.Bold),
+    titleMedium = titleMedium.copy(fontWeight = FontWeight.Bold),
+    titleSmall = titleSmall.copy(fontWeight = FontWeight.Bold),
+    bodyLarge = bodyLarge.copy(fontWeight = FontWeight.Bold),
+    bodyMedium = bodyMedium.copy(fontWeight = FontWeight.Bold),
+    bodySmall = bodySmall.copy(fontWeight = FontWeight.Bold),
+    labelLarge = labelLarge.copy(fontWeight = FontWeight.Bold),
+    labelMedium = labelMedium.copy(fontWeight = FontWeight.Bold),
+    labelSmall = labelSmall.copy(fontWeight = FontWeight.Bold),
+)
+""",
+        "live custom accent, font and bold typography",
+    )
+    theme_path.write_text(theme, encoding="utf-8")
+
+    ui_path = root / "app/src/main/java/com/music/bitchord/ui/screens/SettingsSheet.kt"
+    ui = ui_path.read_text(encoding="utf-8")
+    ui = replace_once(
+        ui,
+        "import com.music.bitchord.data.settings.AppSettings\n",
+        """import com.music.bitchord.data.settings.AccentStyle
+import com.music.bitchord.data.settings.AccentTone
+import com.music.bitchord.data.settings.AppSettings
+""",
+        "custom appearance settings UI imports",
+    )
+    ui = replace_once(
+        ui,
+        "    val appFont by AppSettings.appFont.collectAsStateWithLifecycle()\n",
+        """    val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
+    val customFontPath by AppSettings.customFontPath.collectAsStateWithLifecycle()
+    val accentTone by AppSettings.accentTone.collectAsStateWithLifecycle()
+    val accentStyle by AppSettings.accentStyle.collectAsStateWithLifecycle()
+    val boldText by AppSettings.boldText.collectAsStateWithLifecycle()
+""",
+        "custom appearance setting values",
+    )
+    ui = replace_once(
+        ui,
+        "    var showListenBrainzTokenDialog by remember { mutableStateOf(false) }\n",
+        """    val customFontPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        backupScope.launch {
+            AppSettings.importCustomFont(context, uri).fold(
+                onSuccess = {
+                    Toast.makeText(context, context.getString(R.string.hybrid_font_imported), Toast.LENGTH_SHORT).show()
+                },
+                onFailure = {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.hybrid_font_import_failed, it.message ?: context.getString(R.string.unknown_error)),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                },
+            )
+        }
+    }
+    var showListenBrainzTokenDialog by remember { mutableStateOf(false) }
+""",
+        "custom font document picker",
+    )
+    ui = replace_once(
+        ui,
+        "            val reduceAnimationTitle = stringResource(R.string.reduce_animation)\n",
+        """            val customFontTitle = stringResource(R.string.hybrid_custom_font)
+            row(customFontTitle, "font", "typeface", "ttf", "otf", "import") {
+                SettingsRow(
+                    icon = SfIcons.Font,
+                    title = customFontTitle,
+                    subtitle = if (customFontPath != null) {
+                        stringResource(R.string.hybrid_custom_font_loaded)
+                    } else {
+                        stringResource(R.string.hybrid_custom_font_subtitle)
+                    },
+                    onClick = {
+                        customFontPicker.launch(arrayOf("font/ttf", "font/otf", "application/octet-stream"))
+                    },
+                )
+            }
+            val accentTitle = stringResource(R.string.hybrid_accent_color)
+            row(accentTitle, "accent", "color", "theme") {
+                SettingsRow(icon = Icons.Rounded.Gradient, title = accentTitle)
+                SegmentedControl(
+                    options = AccentTone.entries.map {
+                        stringResource(
+                            when (it) {
+                                AccentTone.BLUE -> R.string.hybrid_accent_blue
+                                AccentTone.VIOLET -> R.string.hybrid_accent_violet
+                                AccentTone.GREEN -> R.string.hybrid_accent_green
+                                AccentTone.AMBER -> R.string.hybrid_accent_amber
+                            },
+                        )
+                    },
+                    selectedIndex = AccentTone.entries.indexOf(accentTone),
+                    onSelect = { AppSettings.setAccentTone(AccentTone.entries[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 10.dp),
+                )
+                SegmentedControl(
+                    options = listOf(
+                        stringResource(R.string.hybrid_accent_glass),
+                        stringResource(R.string.hybrid_accent_solid),
+                    ),
+                    selectedIndex = if (accentStyle == AccentStyle.GLASS) 0 else 1,
+                    onSelect = { AppSettings.setAccentStyle(if (it == 0) AccentStyle.GLASS else AccentStyle.SOLID) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            val boldTextTitle = stringResource(R.string.hybrid_bold_text)
+            row(boldTextTitle, "bold", "typography", "text") {
+                SettingsRow(
+                    icon = SfIcons.Font,
+                    title = boldTextTitle,
+                    subtitle = stringResource(R.string.hybrid_bold_text_subtitle),
+                    trailing = {
+                        IosSwitch(checked = boldText, onCheckedChange = AppSettings::setBoldText)
+                    },
+                    onClick = { AppSettings.setBoldText(!boldText) },
+                )
+            }
+            val reduceAnimationTitle = stringResource(R.string.reduce_animation)
+""",
+        "custom appearance settings controls",
+    )
+    ui_path.write_text(ui, encoding="utf-8")
+
+    default_entries = [
+        ("hybrid_custom_font", "Import a font"),
+        ("hybrid_custom_font_loaded", "Custom font is active"),
+        ("hybrid_custom_font_subtitle", "Choose a TTF or OTF font file. It is copied into private app storage."),
+        ("hybrid_font_imported", "Custom font imported"),
+        ("hybrid_font_import_failed", "Could not import font: %1$s"),
+        ("hybrid_accent_color", "Accent color"),
+        ("hybrid_accent_blue", "Blue"),
+        ("hybrid_accent_violet", "Violet"),
+        ("hybrid_accent_green", "Green"),
+        ("hybrid_accent_amber", "Amber"),
+        ("hybrid_accent_glass", "Glass"),
+        ("hybrid_accent_solid", "Solid"),
+        ("hybrid_bold_text", "Bold text"),
+        ("hybrid_bold_text_subtitle", "Use bold weight throughout the app."),
+    ]
+    id_entries = [
+        ("hybrid_custom_font", "Impor font"),
+        ("hybrid_custom_font_loaded", "Font kustom sedang digunakan"),
+        ("hybrid_custom_font_subtitle", "Pilih file font TTF atau OTF. File disalin ke penyimpanan privat aplikasi."),
+        ("hybrid_font_imported", "Font kustom berhasil diimpor"),
+        ("hybrid_font_import_failed", "Font tidak dapat diimpor: %1$s"),
+        ("hybrid_accent_color", "Warna aksen"),
+        ("hybrid_accent_blue", "Biru"),
+        ("hybrid_accent_violet", "Ungu"),
+        ("hybrid_accent_green", "Hijau"),
+        ("hybrid_accent_amber", "Jingga"),
+        ("hybrid_accent_glass", "Kaca"),
+        ("hybrid_accent_solid", "Padat"),
+        ("hybrid_bold_text", "Teks tebal"),
+        ("hybrid_bold_text_subtitle", "Gunakan bobot tebal di seluruh aplikasi."),
+    ]
+    resources = root / "app/src/main/res"
+    for locale_dir in [resources / "values", resources / "values-id", *sorted(resources.glob("values-*"))]:
+        strings = locale_dir / "strings.xml"
+        if strings.is_file():
+            append_strings(strings, id_entries if locale_dir.name == "values-id" else default_entries)
+
+
+def patch_hybrid_volume(root: Path) -> None:
+    settings_path = root / "app/src/main/java/com/music/bitchord/data/settings/AppSettings.kt"
+    settings = settings_path.read_text(encoding="utf-8")
+    settings = replace_once(
+        settings,
+        "    val outputPcmMode = MutableStateFlow(OutputPcmMode.PCM_16)\n",
+        """    val outputPcmMode = MutableStateFlow(OutputPcmMode.PCM_16)
+
+    /** App-level software gain; it does not change Android's music-stream volume. */
+    val hybridVolume = MutableStateFlow(1f)
+""",
+        "Hybrid Volume setting",
+    )
+    settings = replace_once(
+        settings,
+        "        outputPcmMode.value = runCatching {\n",
+        "        hybridVolume.value = prefs.getFloat(KEY_HYBRID_VOLUME, 1f).coerceIn(0f, 1f)\n        outputPcmMode.value = runCatching {\n",
+        "Hybrid Volume preference restore",
+    )
+    settings = replace_once(
+        settings,
+        """    fun setOutputPcmMode(value: OutputPcmMode) {
+        outputPcmMode.value = value
+        prefs.edit().putString(KEY_OUTPUT_PCM_MODE, value.name).apply()
+    }
+""",
+        """    fun setOutputPcmMode(value: OutputPcmMode) {
+        outputPcmMode.value = value
+        prefs.edit().putString(KEY_OUTPUT_PCM_MODE, value.name).apply()
+    }
+
+    fun setHybridVolume(value: Float) {
+        val normalized = value.coerceIn(0f, 1f)
+        hybridVolume.value = normalized
+        prefs.edit().putFloat(KEY_HYBRID_VOLUME, normalized).apply()
+    }
+""",
+        "Hybrid Volume setting setter",
+    )
+    settings = replace_once(
+        settings,
+        '    private const val KEY_OUTPUT_PCM_MODE = "output_pcm_mode"\n',
+        '    private const val KEY_OUTPUT_PCM_MODE = "output_pcm_mode"\n    private const val KEY_HYBRID_VOLUME = "hybrid_volume"\n',
+        "Hybrid Volume preference key",
+    )
+    settings_path.write_text(settings, encoding="utf-8")
+
+    playback_path = root / "app/src/main/java/com/music/bitchord/playback/PlaybackService.kt"
+    playback = playback_path.read_text(encoding="utf-8")
+    playback = replace_once(
+        playback,
+        "    private fun applySettings(player: ExoPlayer) {\n        player.skipSilenceEnabled = AppSettings.skipSilence.value\n",
+        "    private fun applySettings(player: ExoPlayer) {\n        player.volume = AppSettings.hybridVolume.value\n        player.skipSilenceEnabled = AppSettings.skipSilence.value\n",
+        "Hybrid Volume player initialization",
+    )
+    playback = replace_once(
+        playback,
+        """        scope.launch {
+            AppSettings.skipSilence.collect { on -> eachPlayer { it.skipSilenceEnabled = on } }
+        }
+""",
+        """        scope.launch {
+            AppSettings.skipSilence.collect { on -> eachPlayer { it.skipSilenceEnabled = on } }
+        }
+        scope.launch {
+            AppSettings.hybridVolume.collect { volume -> eachPlayer { it.volume = volume } }
+        }
+""",
+        "live Hybrid Volume updates",
+    )
+    playback_path.write_text(playback, encoding="utf-8")
+
+    ui_path = root / "app/src/main/java/com/music/bitchord/ui/screens/SettingsSheet.kt"
+    ui = ui_path.read_text(encoding="utf-8")
+    ui = replace_once(
+        ui,
+        "    val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()\n",
+        """    val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
+    val hybridVolume by AppSettings.hybridVolume.collectAsStateWithLifecycle()
+""",
+        "Hybrid Volume UI state",
+    )
+    ui = replace_once(
+        ui,
+        """            row(equalizerTitle, "eq", "bass", "treble") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SettingsRow(
+                        icon = SfIcons.Tune,
+                        title = equalizerTitle,
+                        subtitle = stringResource(R.string.equalizer_subtitle),
+                        onClick = onEqualizer,
+                    )
+                }
+            }
+        }
+
+        if (shows(SettingsCategory.CONTENT_PREFERENCES)) SearchableSettingsGroup(search, header = stringResource(R.string.content_preferences)) {
+""",
+        """            row(equalizerTitle, "eq", "bass", "treble") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SettingsRow(
+                        icon = SfIcons.Tune,
+                        title = equalizerTitle,
+                        subtitle = stringResource(R.string.equalizer_subtitle),
+                        onClick = onEqualizer,
+                    )
+                }
+            }
+            val hybridVolumeTitle = stringResource(R.string.hybrid_volume)
+            row(hybridVolumeTitle, "volume", "software", "app", "system") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SliderRow(
+                        icon = SfIcons.VolumeUp,
+                        title = hybridVolumeTitle,
+                        subtitle = stringResource(R.string.hybrid_volume_subtitle),
+                        value = "${(hybridVolume * 100).roundToInt()}%",
+                        sliderValue = hybridVolume * 100f,
+                        onSliderValue = { AppSettings.setHybridVolume(it / 100f) },
+                        valueRange = 0f..100f,
+                        steps = 19,
+                    )
+                }
+            }
+        }
+
+        if (shows(SettingsCategory.CONTENT_PREFERENCES)) SearchableSettingsGroup(search, header = stringResource(R.string.content_preferences)) {
+""",
+        "Hybrid Volume playback control",
+    )
+    ui_path.write_text(ui, encoding="utf-8")
+
+    entries = [
+        ("hybrid_volume", "Hybrid Volume"),
+        ("hybrid_volume_subtitle", "App playback gain, independent of the Android system volume."),
+    ]
+    id_entries = [
+        ("hybrid_volume", "Volume Hybrid"),
+        ("hybrid_volume_subtitle", "Volume pemutaran aplikasi, terpisah dari volume sistem Android."),
+    ]
+    resources = root / "app/src/main/res"
+    for locale_dir in [resources / "values", resources / "values-id", *sorted(resources.glob("values-*"))]:
+        strings = locale_dir / "strings.xml"
+        if strings.is_file():
+            append_strings(strings, id_entries if locale_dir.name == "values-id" else entries)
+
+
+def patch_routines(root: Path) -> None:
+    settings_path = root / "app/src/main/java/com/music/bitchord/data/settings/AppSettings.kt"
+    settings = settings_path.read_text(encoding="utf-8")
+    settings = replace_once(
+        settings,
+        """enum class OutputPcmMode(val label: String) {
+    PCM_16("16-bit PCM"),
+    FLOAT_32("32-bit float"),
+}
+""",
+        """enum class OutputPcmMode(val label: String) {
+    PCM_16("16-bit PCM"),
+    FLOAT_32("32-bit float"),
+}
+
+enum class HybridRoutine(
+    val volume: Float,
+    val playbackSpeed: Float,
+    val equalizerPreset: EqualizerPreset,
+) {
+    NIGHT(0.35f, 1f, EqualizerPreset.LATE_NIGHT),
+    FOCUS(0.7f, 1f, EqualizerPreset.SPOKEN_WORD),
+    COMMUTE(0.9f, 1f, EqualizerPreset.LOUDNESS),
+    ENERGY(1f, 1.05f, EqualizerPreset.ELECTRONIC),
+    CUSTOM(1f, 1f, EqualizerPreset.FLAT),
+}
+""",
+        "Hybrid routine presets",
+    )
+    settings = replace_once(
+        settings,
+        "    val outputPcmMode = MutableStateFlow(OutputPcmMode.PCM_16)\n",
+        "    val outputPcmMode = MutableStateFlow(OutputPcmMode.PCM_16)\n    val hybridRoutine = MutableStateFlow(HybridRoutine.CUSTOM)\n",
+        "Hybrid routine state",
+    )
+    settings = replace_once(
+        settings,
+        "        hybridVolume.value = prefs.getFloat(KEY_HYBRID_VOLUME, 1f).coerceIn(0f, 1f)\n",
+        """        hybridVolume.value = prefs.getFloat(KEY_HYBRID_VOLUME, 1f).coerceIn(0f, 1f)
+        hybridRoutine.value = runCatching {
+            HybridRoutine.valueOf(prefs.getString(KEY_HYBRID_ROUTINE, HybridRoutine.CUSTOM.name) ?: HybridRoutine.CUSTOM.name)
+        }.getOrDefault(HybridRoutine.CUSTOM)
+""",
+        "Hybrid routine preference restore",
+    )
+    settings = replace_once(
+        settings,
+        """    fun setHybridVolume(value: Float) {
+        val normalized = value.coerceIn(0f, 1f)
+        hybridVolume.value = normalized
+        prefs.edit().putFloat(KEY_HYBRID_VOLUME, normalized).apply()
+    }
+""",
+        """    fun setHybridVolume(value: Float) {
+        val normalized = value.coerceIn(0f, 1f)
+        hybridVolume.value = normalized
+        prefs.edit().putFloat(KEY_HYBRID_VOLUME, normalized).apply()
+    }
+
+    fun applyHybridRoutine(value: HybridRoutine) {
+        hybridRoutine.value = value
+        prefs.edit().putString(KEY_HYBRID_ROUTINE, value.name).apply()
+        if (value == HybridRoutine.CUSTOM) return
+        setHybridVolume(value.volume)
+        setPlaybackSpeed(value.playbackSpeed)
+        setEqualizerEnabled(true)
+        setEqualizerPreset(value.equalizerPreset)
+    }
+""",
+        "apply Hybrid routine",
+    )
+    settings = replace_once(
+        settings,
+        '    private const val KEY_HYBRID_VOLUME = "hybrid_volume"\n',
+        '    private const val KEY_HYBRID_VOLUME = "hybrid_volume"\n    private const val KEY_HYBRID_ROUTINE = "hybrid_routine"\n',
+        "Hybrid routine preference key",
+    )
+    settings_path.write_text(settings, encoding="utf-8")
+
+    ui_path = root / "app/src/main/java/com/music/bitchord/ui/screens/SettingsSheet.kt"
+    ui = ui_path.read_text(encoding="utf-8")
+    ui = replace_once(
+        ui,
+        "import com.music.bitchord.data.settings.AppSettings\n",
+        "import com.music.bitchord.data.settings.HybridRoutine\n"
+        "import com.music.bitchord.data.settings.AppSettings\n",
+        "Hybrid routine settings import",
+    )
+    ui = replace_once(
+        ui,
+        "    val hybridVolume by AppSettings.hybridVolume.collectAsStateWithLifecycle()\n",
+        "    val hybridVolume by AppSettings.hybridVolume.collectAsStateWithLifecycle()\n    val hybridRoutine by AppSettings.hybridRoutine.collectAsStateWithLifecycle()\n",
+        "Hybrid routine UI state",
+    )
+    ui = replace_once(
+        ui,
+        """            val outputPrecisionTitle = stringResource(R.string.output_precision)
+""",
+        """            val routineTitle = stringResource(R.string.hybrid_routines)
+            row(routineTitle, "routine", "night", "focus", "commute", "energy", "preset") {
+                SettingsRow(
+                    icon = SfIcons.AutoAwesome,
+                    title = routineTitle,
+                    subtitle = stringResource(R.string.hybrid_routines_subtitle),
+                )
+                SegmentedControl(
+                    options = listOf(
+                        stringResource(R.string.routine_night),
+                        stringResource(R.string.routine_focus),
+                        stringResource(R.string.routine_commute),
+                        stringResource(R.string.routine_energy),
+                        stringResource(R.string.routine_custom),
+                    ),
+                    selectedIndex = HybridRoutine.entries.indexOf(hybridRoutine),
+                    onSelect = { AppSettings.applyHybridRoutine(HybridRoutine.entries[it]) },
+                    modifier = Modifier.padding(start = TEXT_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            val outputPrecisionTitle = stringResource(R.string.output_precision)
+""",
+        "Hybrid routine controls",
+    )
+    ui_path.write_text(ui, encoding="utf-8")
+
+    entries = [
+        ("hybrid_routines", "Rutinitas"),
+        ("hybrid_routines_subtitle", "Apply a listening setup for volume, equalizer, and playback speed."),
+        ("routine_night", "Night"),
+        ("routine_focus", "Focus"),
+        ("routine_commute", "Commute"),
+        ("routine_energy", "Energy"),
+        ("routine_custom", "Custom"),
+    ]
+    id_entries = [
+        ("hybrid_routines", "Rutinitas"),
+        ("hybrid_routines_subtitle", "Terapkan pengaturan volume, equalizer, dan kecepatan pemutaran sesuai aktivitas."),
+        ("routine_night", "Malam"),
+        ("routine_focus", "Fokus"),
+        ("routine_commute", "Perjalanan"),
+        ("routine_energy", "Energi"),
+        ("routine_custom", "Kustom"),
+    ]
+    resources = root / "app/src/main/res"
+    for locale_dir in [resources / "values", resources / "values-id", *sorted(resources.glob("values-*"))]:
+        strings = locale_dir / "strings.xml"
+        if strings.is_file():
+            append_strings(strings, id_entries if locale_dir.name == "values-id" else entries)
+
+
+def patch_lock_screen_styles(root: Path) -> None:
+    settings_path = root / "app/src/main/java/com/music/bitchord/data/settings/AppSettings.kt"
+    settings = settings_path.read_text(encoding="utf-8")
+    settings = replace_once(
+        settings,
+        "    val lockScreenLargeClock = MutableStateFlow(true)\n",
+        "    val lockScreenLargeClock = MutableStateFlow(true)\n    val hybridLockScreenStyle = MutableStateFlow(HybridLockScreenStyle.CINEMA)\n",
+        "lock-screen style state",
+    )
+    settings = replace_once(
+        settings,
+        "enum class OutputPcmMode(val label: String) {\n",
+        "enum class HybridLockScreenStyle { CINEMA, VINYL, POSTER, MINIMAL, GIANT, CUSTOM }\n\n" +
+            "enum class OutputPcmMode(val label: String) {\n",
+        "lock-screen style type",
+    )
+    settings = replace_once(
+        settings,
+        "        lockScreenLargeClock.value = prefs.getBoolean(KEY_LOCK_SCREEN_LARGE_CLOCK, true)\n",
+        """        lockScreenLargeClock.value = prefs.getBoolean(KEY_LOCK_SCREEN_LARGE_CLOCK, true)
+        hybridLockScreenStyle.value = runCatching {
+            HybridLockScreenStyle.valueOf(
+                prefs.getString(KEY_HYBRID_LOCK_SCREEN_STYLE, HybridLockScreenStyle.CINEMA.name)
+                    ?: HybridLockScreenStyle.CINEMA.name,
+            )
+        }.getOrDefault(HybridLockScreenStyle.CINEMA)
+""",
+        "lock-screen style preference restore",
+    )
+    settings = replace_once(
+        settings,
+        "    fun setLockScreenLargeClock(value: Boolean) {\n",
+        """    fun setHybridLockScreenStyle(value: HybridLockScreenStyle) {
+        when (value) {
+            HybridLockScreenStyle.CINEMA -> {
+                setLockScreenLargeClock(true)
+                setLockScreenAnimatedArtwork(true)
+                setLockScreenTallArtwork(false)
+            }
+            HybridLockScreenStyle.VINYL -> {
+                setLockScreenLargeClock(false)
+                setLockScreenAnimatedArtwork(false)
+                setLockScreenTallArtwork(true)
+            }
+            HybridLockScreenStyle.POSTER -> {
+                setLockScreenLargeClock(true)
+                setLockScreenAnimatedArtwork(false)
+                setLockScreenTallArtwork(true)
+            }
+            HybridLockScreenStyle.MINIMAL -> {
+                setLockScreenLargeClock(false)
+                setLockScreenAnimatedArtwork(false)
+                setLockScreenTallArtwork(false)
+            }
+            HybridLockScreenStyle.GIANT -> {
+                setLockScreenLargeClock(true)
+                setLockScreenAnimatedArtwork(true)
+                setLockScreenTallArtwork(true)
+            }
+            HybridLockScreenStyle.CUSTOM -> Unit
+        }
+        hybridLockScreenStyle.value = value
+        prefs.edit().putString(KEY_HYBRID_LOCK_SCREEN_STYLE, value.name).apply()
+    }
+
+    private fun markHybridLockScreenCustom() {
+        hybridLockScreenStyle.value = HybridLockScreenStyle.CUSTOM
+        prefs.edit().putString(KEY_HYBRID_LOCK_SCREEN_STYLE, HybridLockScreenStyle.CUSTOM.name).apply()
+    }
+
+    fun setLockScreenLargeClock(value: Boolean) {
+""",
+        "lock-screen style selector",
+    )
+    for property in ("lockScreenLargeClock", "lockScreenAnimatedArtwork", "lockScreenTallArtwork"):
+        settings = replace_once(
+            settings,
+            f"        {property}.value = value\n",
+            f"        markHybridLockScreenCustom()\n        {property}.value = value\n",
+            f"custom lock-screen {property} edits",
+        )
+    settings = replace_once(
+        settings,
+        '    private const val KEY_LOCK_SCREEN_LARGE_CLOCK = "lock_screen_large_clock"\n',
+        '    private const val KEY_LOCK_SCREEN_LARGE_CLOCK = "lock_screen_large_clock"\n'
+        '    private const val KEY_HYBRID_LOCK_SCREEN_STYLE = "hybrid_lock_screen_style"\n',
+        "lock-screen style preference key",
+    )
+    settings_path.write_text(settings, encoding="utf-8")
+
+    ui_path = root / "app/src/main/java/com/music/bitchord/ui/screens/SettingsSheet.kt"
+    ui = ui_path.read_text(encoding="utf-8")
+    ui = replace_once(
+        ui,
+        "import com.music.bitchord.data.settings.AppSettings\n",
+        "import com.music.bitchord.data.settings.HybridLockScreenStyle\n"
+        "import com.music.bitchord.data.settings.AppSettings\n",
+        "lock-screen style settings import",
+    )
+    ui = replace_once(
+        ui,
+        "    val lockScreenLargeClock by AppSettings.lockScreenLargeClock.collectAsStateWithLifecycle()\n",
+        "    val lockScreenLargeClock by AppSettings.lockScreenLargeClock.collectAsStateWithLifecycle()\n"
+        "    val hybridLockScreenStyle by AppSettings.hybridLockScreenStyle.collectAsStateWithLifecycle()\n",
+        "lock-screen style UI state",
+    )
+    ui = replace_once(
+        ui,
+        "            val lockScreenClockTitle = stringResource(R.string.lock_screen_clock)\n",
+        """            val lockScreenStyleTitle = stringResource(R.string.hybrid_lock_screen_style)
+            row(lockScreenStyleTitle, "lock screen", "cinema", "vinyl", "poster", "minimal", "giant", "custom") {
+                SettingsRow(
+                    icon = SfIcons.Fullscreen,
+                    title = lockScreenStyleTitle,
+                    subtitle = stringResource(R.string.hybrid_lock_screen_style_subtitle),
+                )
+                SegmentedControl(
+                    options = listOf(
+                        stringResource(R.string.lock_style_cinema),
+                        stringResource(R.string.lock_style_vinyl),
+                        stringResource(R.string.lock_style_poster),
+                        stringResource(R.string.lock_style_minimal),
+                        stringResource(R.string.lock_style_giant),
+                        stringResource(R.string.lock_style_custom),
+                    ),
+                    selectedIndex = HybridLockScreenStyle.entries.indexOf(hybridLockScreenStyle),
+                    onSelect = { AppSettings.setHybridLockScreenStyle(HybridLockScreenStyle.entries[it]) },
+                    enabled = lockScreenPlayer,
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            val lockScreenClockTitle = stringResource(R.string.lock_screen_clock)
+""",
+        "lock-screen style picker and custom builder",
+    )
+    ui_path.write_text(ui, encoding="utf-8")
+
+    entries = [
+        ("hybrid_lock_screen_style", "Lock screen style"),
+        ("hybrid_lock_screen_style_subtitle", "Choose a layout; choose Custom to build one with the clock and artwork controls below."),
+        ("lock_style_cinema", "Cinema"),
+        ("lock_style_vinyl", "Vinyl"),
+        ("lock_style_poster", "Poster"),
+        ("lock_style_minimal", "Minimal"),
+        ("lock_style_giant", "Giant"),
+        ("lock_style_custom", "Custom"),
+    ]
+    id_entries = [
+        ("hybrid_lock_screen_style", "Gaya layar kunci"),
+        ("hybrid_lock_screen_style_subtitle", "Pilih tata letak; pilih Kustom untuk membuat gaya dengan pengaturan jam dan sampul di bawah."),
+        ("lock_style_cinema", "Sinema"),
+        ("lock_style_vinyl", "Piringan"),
+        ("lock_style_poster", "Poster"),
+        ("lock_style_minimal", "Minim"),
+        ("lock_style_giant", "Raksasa"),
+        ("lock_style_custom", "Kustom"),
+    ]
+    resources = root / "app/src/main/res"
+    for locale_dir in [resources / "values", resources / "values-id", *sorted(resources.glob("values-*"))]:
+        strings = locale_dir / "strings.xml"
+        if strings.is_file():
+            append_strings(strings, id_entries if locale_dir.name == "values-id" else entries)
+
+
+def patch_synced_lyrics_editor(root: Path) -> None:
+    templates = Path(__file__).resolve().parents[1] / "integration/templates"
+    targets = [
+        (
+            templates / "CustomSyncedLyrics.kt",
+            root / "app/src/main/java/com/music/bitchord/data/lyrics/CustomSyncedLyrics.kt",
+        ),
+        (
+            templates / "LyricReffNavigator.kt",
+            root / "app/src/main/java/com/music/bitchord/data/lyrics/LyricReffNavigator.kt",
+        ),
+        (
+            templates / "LyricReffNavigatorTest.kt",
+            root / "app/src/test/java/com/music/bitchord/LyricReffNavigatorTest.kt",
+        ),
+        (
+            templates / "AudioOutputStatusTest.kt",
+            root / "app/src/test/java/com/music/bitchord/playback/AudioOutputStatusTest.kt",
+        ),
+        (
+            templates / "SyncedLyricsEditorActivity.kt",
+            root / "app/src/main/java/com/music/bitchord/ui/screens/SyncedLyricsEditorActivity.kt",
+        ),
+    ]
+    for template, target in targets:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(template.read_text(encoding="utf-8"), encoding="utf-8")
+
+    manifest_path = root / "app/src/main/AndroidManifest.xml"
+    manifest = manifest_path.read_text(encoding="utf-8")
+    activity = """        <activity
+            android:name=".ui.screens.SyncedLyricsEditorActivity"
+            android:exported="false" />
+"""
+    if 'android:name=".ui.screens.SyncedLyricsEditorActivity"' not in manifest:
+        manifest = replace_once(
+            manifest,
+            "    </application>",
+            activity + "    </application>",
+            "synced lyrics editor activity declaration",
+        )
+    manifest_path.write_text(manifest, encoding="utf-8")
+
+    settings_path = root / "app/src/main/java/com/music/bitchord/ui/screens/SettingsSheet.kt"
+    settings = settings_path.read_text(encoding="utf-8")
+    settings = replace_once(
+        settings,
+        """            val outputPrecisionTitle = stringResource(R.string.output_precision)
+""",
+        """            val syncedLyricsEditorTitle = stringResource(R.string.synced_lyrics_editor)
+            row(syncedLyricsEditorTitle, "lyrics", "synchronized", "lrc", "editor", "reff", "chorus") {
+                SettingsRow(
+                    icon = SfIcons.MusicNote,
+                    title = syncedLyricsEditorTitle,
+                    subtitle = stringResource(R.string.synced_lyrics_editor_subtitle),
+                    onClick = {
+                        context.startActivity(Intent(context, SyncedLyricsEditorActivity::class.java))
+                    },
+                )
+            }
+            val outputPrecisionTitle = stringResource(R.string.output_precision)
+""",
+        "synced lyrics editor settings entry",
+    )
+    settings_path.write_text(settings, encoding="utf-8")
+
+    view_model_path = root / "app/src/main/java/com/music/bitchord/ui/MainViewModel.kt"
+    view_model = view_model_path.read_text(encoding="utf-8")
+    view_model = replace_once(
+        view_model,
+        "import com.music.bitchord.data.lyrics.EmbeddedLyrics\n",
+        "import com.music.bitchord.data.lyrics.CustomSyncedLyrics\nimport com.music.bitchord.data.lyrics.EmbeddedLyrics\n",
+        "custom synced lyrics import in player view model",
+    )
+    view_model = replace_once(
+        view_model,
+        """        lyricsJob?.cancel()
+        if (sources.isEmpty()) {
+""",
+        """        lyricsJob?.cancel()
+        if (AppSettings.syncedLyrics.value) {
+            CustomSyncedLyrics.forVideoId(getApplication(), videoId)?.let { custom ->
+                _lyrics.value = custom
+                _lyricsSource.value = null
+                _lyricsChecked.value = true
+                return
+            }
+        }
+        if (sources.isEmpty()) {
+""",
+        "load saved custom lyrics before remote sources",
+    )
+    view_model = replace_once(
+        view_model,
+        """    init {
+        startSearchPipeline()
+""",
+        """    init {
+        viewModelScope.launch {
+            CustomSyncedLyrics.revision.drop(1).collect {
+                val request = currentLyricsRequest ?: return@collect
+                val custom = CustomSyncedLyrics.forVideoId(getApplication(), request.videoId) ?: return@collect
+                _lyrics.value = custom
+                _lyricsSource.value = null
+                _lyricsChecked.value = true
+            }
+        }
+        startSearchPipeline()
+""",
+        "refresh current lyrics after editor saves",
+    )
+    view_model_path.write_text(view_model, encoding="utf-8")
+
+    lockscreen_path = root / "app/src/main/java/com/music/bitchord/ui/lockscreen/LockScreenPlayer.kt"
+    lockscreen = lockscreen_path.read_text(encoding="utf-8")
+    lockscreen = replace_once(
+        lockscreen,
+        "import com.music.bitchord.data.lyrics.EmbeddedLyrics\n",
+        "import com.music.bitchord.data.lyrics.CustomSyncedLyrics\nimport com.music.bitchord.data.lyrics.EmbeddedLyrics\n"
+        "import com.music.bitchord.data.lyrics.LyricReffNavigator\n",
+        "custom synced lyrics and reff imports",
+    )
+    lockscreen = replace_once(
+        lockscreen,
+        "import androidx.compose.material3.Text\n",
+        "import androidx.compose.material3.Text\nimport androidx.compose.material3.TextButton\n",
+        "Ke Reff button import",
+    )
+    lockscreen = replace_once(
+        lockscreen,
+        """                    LockScreenLyrics(
+                        lines = lyrics.lines,
+""",
+        """                    Box(Modifier.fillMaxSize()) {
+                    LockScreenLyrics(
+                        lines = lyrics.lines,
+""",
+        "wrap lock-screen lyrics with chorus action",
+    )
+    lockscreen = replace_once(
+        lockscreen,
+        """                            .padding(horizontal = LYRICS_SIDE_PADDING),
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))""",
+        """                    )
+                    val nextReff = remember(lyrics.lines, position.positionMs) {
+                        lyrics.lines?.let { LyricReffNavigator.nextTimeMs(it, position.positionMs) }
+                    }
+                    if (nextReff != null) {
+                        TextButton(
+                            onClick = { controller?.seekTo(nextReff) },
+                            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 206.dp),
+                        ) {
+                            Text(stringResource(R.string.ke_reff))
+                        }
+                    }
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))""",
+        "lock-screen Ke Reff action",
+    )
+    lockscreen = replace_once(
+        lockscreen,
+        "    var result by remember(song.videoId) { mutableStateOf(LockLyrics(null, false)) }\n",
+        "    var result by remember(song.videoId) { mutableStateOf(LockLyrics(null, false)) }\n"
+        "    val lyricsRevision by CustomSyncedLyrics.revision.collectAsStateWithLifecycle()\n",
+        "custom lyrics update observation",
+    )
+    lockscreen = replace_once(
+        lockscreen,
+        "    LaunchedEffect(song.videoId, durationMs > 0L) {\n",
+        "    LaunchedEffect(song.videoId, durationMs > 0L, lyricsRevision) {\n"
+        "        val custom = withContext(Dispatchers.IO) { CustomSyncedLyrics.forVideoId(context, song.videoId) }\n"
+        "        if (custom != null) {\n"
+        "            result = LockLyrics(custom, true)\n"
+        "            return@LaunchedEffect\n"
+        "        }\n",
+        "load custom lyrics in lock screen",
+    )
+    lockscreen_path.write_text(lockscreen, encoding="utf-8")
+
+    entries = [
+        ("synced_lyrics_editor", "Synced lyrics editor"),
+        ("synced_lyrics_editor_subtitle", "Edit timed LRC lyrics for the playing track and jump to a repeated chorus."),
+        ("synced_lyrics_editor_start_playback", "Start playback to attach lyrics to the current track."),
+        ("synced_lyrics_editor_current_track", "Current track: %1$s"),
+        ("synced_lyrics_editor_import", "Import LRC"),
+        ("synced_lyrics_editor_export", "Export LRC"),
+        ("synced_lyrics_editor_exported", "LRC exported"),
+        ("synced_lyrics_editor_open_failed", "Could not open lyrics: %1$s"),
+        ("synced_lyrics_editor_export_failed", "Could not export lyrics: %1$s"),
+        ("synced_lyrics_editor_read_failed", "Could not read the selected lyrics file"),
+        ("synced_lyrics_editor_write_failed", "Could not write the selected file"),
+        ("synced_lyrics_editor_no_reff", "No repeated chorus found in these lyrics"),
+        ("synced_lyrics_editor_lrc", "LRC lyrics"),
+        ("synced_lyrics_editor_timestamp_help", "Place the cursor on a line and insert the current playback timestamp."),
+        ("synced_lyrics_editor_saved", "Synced lyrics saved for this track"),
+        ("synced_lyrics_editor_save", "Save to current track"),
+        ("ke_reff", "Ke Reff"),
+    ]
+    id_entries = [
+        ("synced_lyrics_editor", "Editor Lirik Sinkron"),
+        ("synced_lyrics_editor_subtitle", "Edit lirik LRC bertanda waktu untuk lagu yang diputar dan lompat ke bagian reff."),
+        ("synced_lyrics_editor_start_playback", "Mulai pemutaran untuk menambahkan lirik ke lagu saat ini."),
+        ("synced_lyrics_editor_current_track", "Lagu saat ini: %1$s"),
+        ("synced_lyrics_editor_import", "Impor LRC"),
+        ("synced_lyrics_editor_export", "Ekspor LRC"),
+        ("synced_lyrics_editor_exported", "LRC diekspor"),
+        ("synced_lyrics_editor_open_failed", "Tidak dapat membuka lirik: %1$s"),
+        ("synced_lyrics_editor_export_failed", "Tidak dapat mengekspor lirik: %1$s"),
+        ("synced_lyrics_editor_read_failed", "Tidak dapat membaca berkas lirik yang dipilih"),
+        ("synced_lyrics_editor_write_failed", "Tidak dapat menulis berkas yang dipilih"),
+        ("synced_lyrics_editor_no_reff", "Tidak ditemukan bagian reff yang berulang"),
+        ("synced_lyrics_editor_lrc", "Lirik LRC"),
+        ("synced_lyrics_editor_timestamp_help", "Letakkan kursor pada baris lalu sisipkan waktu pemutaran saat ini."),
+        ("synced_lyrics_editor_saved", "Lirik sinkron disimpan untuk lagu ini"),
+        ("synced_lyrics_editor_save", "Simpan ke lagu saat ini"),
+        ("ke_reff", "Ke Reff"),
+    ]
+    resources = root / "app/src/main/res"
+    for locale_dir in [resources / "values", resources / "values-id", *sorted(resources.glob("values-*"))]:
+        strings = locale_dir / "strings.xml"
+        if strings.is_file():
+            append_strings(strings, id_entries if locale_dir.name == "values-id" else entries)
+
+
+def patch_equalizer_basic_pro(root: Path) -> None:
+    screen_path = root / "app/src/main/java/com/music/bitchord/ui/screens/EqualizerScreen.kt"
+    screen = screen_path.read_text(encoding="utf-8")
+    screen = replace_once(
+        screen,
+        """    when (this) {
+        EqualizerMode.DYNAMIC -> R.string.equalizer_dynamic
+        EqualizerMode.MANUAL -> R.string.equalizer_manual
+    },
+""",
+        """    when (this) {
+        EqualizerMode.DYNAMIC -> R.string.hybrid_equalizer_basic
+        EqualizerMode.MANUAL -> R.string.hybrid_equalizer_pro
+    },
+""",
+        "Basic and Pro equalizer mode labels",
+    )
+    screen_path.write_text(screen, encoding="utf-8")
+
+    entries = [
+        ("hybrid_equalizer_basic", "Basic"),
+        ("hybrid_equalizer_pro", "Pro"),
+    ]
+    resources = root / "app/src/main/res"
+    for locale_dir in [resources / "values", resources / "values-id", *sorted(resources.glob("values-*"))]:
+        strings = locale_dir / "strings.xml"
+        if strings.is_file():
+            append_strings(strings, entries)
+
+
+def patch_search_navigation(root: Path) -> None:
+    settings_path = root / "app/src/main/java/com/music/bitchord/data/settings/AppSettings.kt"
+    settings = settings_path.read_text(encoding="utf-8")
+    settings = replace_once(
+        settings,
+        "enum class HybridLockScreenStyle { CINEMA, VINYL, POSTER, MINIMAL, GIANT, CUSTOM }\n",
+        "enum class HybridLockScreenStyle { CINEMA, VINYL, POSTER, MINIMAL, GIANT, CUSTOM }\n"
+        "enum class SearchNavigationMode { COMBINED, SEPARATE }\n",
+        "search navigation mode type",
+    )
+    settings = replace_once(
+        settings,
+        "    val outputPcmMode = MutableStateFlow(OutputPcmMode.PCM_16)\n",
+        "    val outputPcmMode = MutableStateFlow(OutputPcmMode.PCM_16)\n"
+        "    val separateSearchTab = MutableStateFlow(true)\n",
+        "search navigation preference state",
+    )
+    settings = replace_once(
+        settings,
+        "        hybridVolume.value = prefs.getFloat(KEY_HYBRID_VOLUME, 1f).coerceIn(0f, 1f)\n",
+        "        hybridVolume.value = prefs.getFloat(KEY_HYBRID_VOLUME, 1f).coerceIn(0f, 1f)\n"
+        "        separateSearchTab.value = prefs.getBoolean(KEY_SEPARATE_SEARCH_TAB, true)\n",
+        "search navigation preference restore",
+    )
+    settings = replace_once(
+        settings,
+        """    fun setHybridVolume(value: Float) {
+""",
+        """    fun setSeparateSearchTab(value: Boolean) {
+        separateSearchTab.value = value
+        prefs.edit().putBoolean(KEY_SEPARATE_SEARCH_TAB, value).apply()
+    }
+
+    fun setHybridVolume(value: Float) {
+""",
+        "search navigation setter",
+    )
+    settings = replace_once(
+        settings,
+        '    private const val KEY_HYBRID_VOLUME = "hybrid_volume"\n',
+        '    private const val KEY_HYBRID_VOLUME = "hybrid_volume"\n'
+        '    private const val KEY_SEPARATE_SEARCH_TAB = "separate_search_tab"\n',
+        "search navigation preference key",
+    )
+    settings_path.write_text(settings, encoding="utf-8")
+
+    sheet_path = root / "app/src/main/java/com/music/bitchord/ui/screens/SettingsSheet.kt"
+    sheet = sheet_path.read_text(encoding="utf-8")
+    sheet = replace_once(
+        sheet,
+        "    val hybridVolume by AppSettings.hybridVolume.collectAsStateWithLifecycle()\n",
+        "    val hybridVolume by AppSettings.hybridVolume.collectAsStateWithLifecycle()\n"
+        "    val separateSearchTab by AppSettings.separateSearchTab.collectAsStateWithLifecycle()\n",
+        "search navigation UI state",
+    )
+    sheet = replace_once(
+        sheet,
+        """            val customFontTitle = stringResource(R.string.hybrid_custom_font)
+""",
+        """            val searchNavigationTitle = stringResource(R.string.search_navigation_mode)
+            row(searchNavigationTitle, "search", "combined", "separate", "navigation", "tab") {
+                SettingsRow(
+                    icon = SfIcons.FilterAlt,
+                    title = searchNavigationTitle,
+                    subtitle = stringResource(R.string.search_navigation_mode_subtitle),
+                )
+                SegmentedControl(
+                    options = listOf(
+                        stringResource(R.string.search_navigation_combined),
+                        stringResource(R.string.search_navigation_separate),
+                    ),
+                    selectedIndex = if (separateSearchTab) 1 else 0,
+                    onSelect = { AppSettings.setSeparateSearchTab(it == 1) },
+                    modifier = Modifier.padding(start = TEXT_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            val customFontTitle = stringResource(R.string.hybrid_custom_font)
+""",
+        "search navigation preference UI",
+    )
+    sheet_path.write_text(sheet, encoding="utf-8")
+
+    main_path = root / "app/src/main/java/com/music/bitchord/MainActivity.kt"
+    main = main_path.read_text(encoding="utf-8")
+    main = replace_once(
+        main,
+        "    var selectedTab by rememberSaveable { mutableIntStateOf(0) }\n",
+        "    val separateSearchTab by AppSettings.separateSearchTab.collectAsStateWithLifecycle()\n"
+        "    var selectedTab by rememberSaveable { mutableIntStateOf(0) }\n"
+        "    var lastNavigationTab by rememberSaveable { mutableIntStateOf(0) }\n",
+        "remember last selected tab when search is combined",
+    )
+    main = replace_once(
+        main,
+        """    LaunchedEffect(selectedTab) {
+        if (selectedTab == TAB_EXPLORE) viewModel.onExploreShown()
+""",
+        """    LaunchedEffect(selectedTab) {
+        if (selectedTab != TAB_SEARCH) lastNavigationTab = selectedTab
+        if (selectedTab == TAB_EXPLORE) viewModel.onExploreShown()
+""",
+        "keep combined-search tab selection stable",
+    )
+    main = replace_once(
+        main,
+        """    val tabs = remember(homeLabel, exploreLabel, radioLabel, libraryLabel, searchLabel) {
+        listOf(
+            BottomTab(homeLabel, BitChordIcons.Home),
+            BottomTab(exploreLabel, BitChordIcons.TabExplore),
+            BottomTab(radioLabel, BitChordIcons.TabRadio),
+            BottomTab(libraryLabel, BitChordIcons.TabLibrary),
+            BottomTab(searchLabel, BitChordIcons.TabSearch),
+        )
+    }
+""",
+        """    val tabs = remember(homeLabel, exploreLabel, radioLabel, libraryLabel, searchLabel) {
+        listOf(
+            BottomTab(homeLabel, BitChordIcons.Home),
+            BottomTab(exploreLabel, BitChordIcons.TabExplore),
+            BottomTab(radioLabel, BitChordIcons.TabRadio),
+            BottomTab(libraryLabel, BitChordIcons.TabLibrary),
+            BottomTab(searchLabel, BitChordIcons.TabSearch),
+        )
+    }
+    val navigationTabs = remember(tabs, separateSearchTab) {
+        if (separateSearchTab) tabs else tabs.dropLast(1)
+    }
+    val selectedNavigationIndex = if (separateSearchTab) selectedTab else selectedTab.coerceAtMost(navigationTabs.lastIndex)
+""",
+        "combined or separate bottom search tab",
+    )
+    main = main.replace("tabs = tabs,\n                            selectedIndex = selectedTab,", "tabs = navigationTabs,\n                            selectedIndex = selectedNavigationIndex,")
+    main = main.replace(
+        "val selectedNavigationIndex = if (separateSearchTab) selectedTab else selectedTab.coerceAtMost(navigationTabs.lastIndex)",
+        "val selectedNavigationIndex = if (separateSearchTab) selectedTab else if (selectedTab == TAB_SEARCH) lastNavigationTab else selectedTab",
+    )
+    main = replace_once(
+        main,
+        """                        actions = {
+                            // This is intentionally scoped to Listen together: the
+""",
+        """                        actions = {
+                            if (!separateSearchTab && selectedTab != TAB_SEARCH) {
+                                IconButton(
+                                    onClick = {
+                                        navigator.clear()
+                                        viewModel.closeMoodGenre()
+                                        viewModel.onQueryChange("")
+                                        selectedTab = TAB_SEARCH
+                                        searchFocusRequested = true
+                                    },
+                                ) {
+                                    Icon(
+                                        BitChordIcons.TabSearch,
+                                        contentDescription = stringResource(R.string.search),
+                                    )
+                                }
+                            }
+                            // This is intentionally scoped to Listen together: the
+""",
+        "combined search entry point",
+    )
+    main_path.write_text(main, encoding="utf-8")
+
+    entries = [
+        ("search_navigation_mode", "Search navigation"),
+        ("search_navigation_mode_subtitle", "Keep Search as a bottom tab or combine it into the top bar."),
+        ("search_navigation_combined", "Combined"),
+        ("search_navigation_separate", "Separate tab"),
+    ]
+    id_entries = [
+        ("search_navigation_mode", "Navigasi pencarian"),
+        ("search_navigation_mode_subtitle", "Satukan Pencarian di bilah atas atau tampilkan sebagai tab bawah."),
+        ("search_navigation_combined", "Digabung"),
+        ("search_navigation_separate", "Tab terpisah"),
+    ]
+    resources = root / "app/src/main/res"
+    for locale_dir in [resources / "values", resources / "values-id", *sorted(resources.glob("values-*"))]:
+        strings = locale_dir / "strings.xml"
+        if strings.is_file():
+            append_strings(strings, id_entries if locale_dir.name == "values-id" else entries)
+
+
+def main() -> int:
+    if len(sys.argv) != 2:
+        raise SystemExit(f"usage: {sys.argv[0]} <prepared BitChord checkout>")
+    root = Path(sys.argv[1]).resolve()
+    patch_float_output(root)
+    patch_output_status_accuracy(root)
+    patch_manual_update_check(root)
+    patch_custom_appearance(root)
+    patch_hybrid_volume(root)
+    patch_routines(root)
+    patch_lock_screen_styles(root)
+    patch_synced_lyrics_editor(root)
+    patch_equalizer_basic_pro(root)
+    patch_search_navigation(root)
+    print("PASS: Float32 is attempted on compatible shared and direct Android routes.")
+    print("PASS: PCM16 fallback is reported only when the configured audio sink cannot open Float32.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

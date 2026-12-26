@@ -42,20 +42,25 @@ def main() -> int:
     require(app["application_id"] == "com.zeein.hybridmusic", "application ID changed")
     require(app["architecture"] == "single-android-app", "one app shell is required")
     require(app["primary_base"] == "BitChord Android", "BitChord must be the primary base")
-    require(app["release_ready"] is True, "public release requires maintainer-confirmed release readiness")
-    require(
-        app["data_migration_verified"] is True,
-        "public release requires maintainer-confirmed data migration verification",
-    )
+    release_ready = app["release_ready"]
+    migration_verified = app["data_migration_verified"]
+    require(isinstance(release_ready, bool), "release_ready must be boolean")
+    require(isinstance(migration_verified, bool), "data_migration_verified must be boolean")
     validation = app.get("release_validation", {})
-    require(
-        validation.get("status") == "maintainer-confirmed-device-test",
-        "release validation must record maintainer-confirmed Android device testing",
-    )
-    require(
-        validation.get("date") == "2026-12-25",
-        "release validation date is missing or unexpected",
-    )
+    if release_ready and migration_verified:
+        require(
+            validation.get("status") == "maintainer-confirmed-device-test",
+            "release readiness requires maintainer-confirmed Android device testing",
+        )
+        require(
+            isinstance(validation.get("date"), str) and validation["date"],
+            "release validation date is missing",
+        )
+    else:
+        require(
+            not release_ready and validation.get("status") == "pending-verification",
+            "unverified release gates must remain fail-closed",
+        )
     require(
         "Metrolist donor features" in validation.get("scope_note", ""),
         "release validation must disclose incomplete donor/localization scope",
@@ -117,6 +122,7 @@ def main() -> int:
         "docs/INTEGRATION.md",
         "scripts/prepare_bitchord_base.py",
         "scripts/apply_hybrid_music_patches.py",
+        "scripts/apply_hybrid_music_features.py",
         "scripts/upgrade_bitchord_toolchain.py",
         "scripts/ci_baseline_build.sh",
         "scripts/patch_indonesian_localization.py",
@@ -184,6 +190,39 @@ def main() -> int:
         "STATUS_SUCCESS",
     ):
         require(token in updater_patch, f"Hybrid Music in-app updater patch is missing {token}")
+
+    feature_patch = (ROOT / "scripts/apply_hybrid_music_features.py").read_text(encoding="utf-8")
+    for token in (
+        "patch_float_output(root)",
+        "patch_output_status_accuracy(root)",
+        "patch_manual_update_check(root)",
+        "patch_custom_appearance(root)",
+        "patch_hybrid_volume(root)",
+        "patch_routines(root)",
+        "patch_lock_screen_styles(root)",
+        "patch_synced_lyrics_editor(root)",
+        "patch_equalizer_basic_pro(root)",
+        "patch_search_navigation(root)",
+        "AppSettings.hybridVolume.collect",
+        "AppSettings.setSeparateSearchTab",
+        "LyricReffNavigator.nextTimeMs",
+        "Hybrid routine settings import",
+        "lock-screen style settings import",
+        "content = content,\n    )\n}\n",
+    ):
+        require(token in feature_patch, f"Hybrid Music feature integration is missing {token}")
+    for template in (
+        "integration/templates/CustomSyncedLyrics.kt",
+        "integration/templates/LyricReffNavigator.kt",
+        "integration/templates/LyricReffNavigatorTest.kt",
+        "integration/templates/AudioOutputStatusTest.kt",
+        "integration/templates/SyncedLyricsEditorActivity.kt",
+    ):
+        require((ROOT / template).is_file(), f"Hybrid Music feature template is missing: {template}")
+    lyric_editor = (ROOT / "integration/templates/SyncedLyricsEditorActivity.kt").read_text(
+        encoding="utf-8"
+    )
+    require("import com.music.bitchord.R" in lyric_editor, "synced lyrics editor must import the app R class")
 
     release_workflow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
     require(
@@ -301,7 +340,10 @@ def main() -> int:
     print("PASS: single app/player invariants and GPL source notices are tracked.")
     if args.bitchord_dir and args.metrolist_dir:
         print("PASS: both pinned upstream source trees contain the reviewed integration targets.")
-    print("GATE: release_ready=true and data_migration_verified=true by maintainer-confirmed Android device test; incomplete donor/localization items remain disclosed.")
+    if release_ready and migration_verified:
+        print("GATE: release_ready=true and data_migration_verified=true by maintainer-confirmed Android device test.")
+    else:
+        print("GATE: release blocked; Android build, tests, migration, and device validation remain unverified.")
     return 0
 
 
