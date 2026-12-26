@@ -30,6 +30,19 @@ def patch_float_output(root: Path) -> None:
     policy = policy_path.read_text(encoding="utf-8")
     policy = replace_once(
         policy,
+        """ * Some OEM speaker paths accept the AudioTrack and then convert it to PCM16 in
+ * AudioFlinger; on affected Samsung FLAC decoders that combination can also
+ * produce timestamp discontinuities and severely distorted output. Only an
+ * explicitly selected external route that advertises PCM float is allowed.
+""",
+        """ * The shared speaker route is probed for Float32 when requested, while external
+ * routes use their active format capabilities. The actual AudioTrack configure
+ * result remains authoritative and drives any fallback.
+""",
+        "Float32 route policy documentation",
+    )
+    policy = replace_once(
+        policy,
         """        if (routeKind == AudioRouting.Kind.PHONE) return false
         if (routeKind == AudioRouting.Kind.BLUETOOTH && (bluetoothCodecBitDepth ?: 0) > 16) return true
         if (requestedMode != OutputPcmMode.FLOAT_32) return false
@@ -49,6 +62,17 @@ def patch_float_output(root: Path) -> None:
 
     negotiator_path = root / "app/src/main/java/com/music/bitchord/playback/audio/OutputNegotiator.kt"
     negotiator = negotiator_path.read_text(encoding="utf-8")
+    negotiator = replace_once(
+        negotiator,
+        """ * - Built-in phone speaker is strictly capped at 16-bit PCM for hardware safety.
+ * - External routes evaluate Float32, 24-bit packed, and 16-bit based on runtime direct profiles & advertised encodings.
+""",
+        """ * - A requested Float32 format is attempted on the shared speaker mixer and
+ *   external routes; the sink confirms support at configuration time.
+ * - External routes evaluate Float32, 24-bit packed, and 16-bit based on runtime direct profiles & advertised encodings.
+""",
+        "Float32 output negotiation documentation",
+    )
     negotiator = replace_region(
         negotiator,
         "        // 1. Phone Speaker Safety Rule: Always cap at PCM16\n",
@@ -144,6 +168,17 @@ def patch_float_output(root: Path) -> None:
 """,
         "Float32 speaker negotiation tests",
     )
+    tests = replace_once(
+        tests,
+        """        assertEquals(2, result.dsp.channelCount)
+        assertEquals(PcmEncoding.PCM_16BIT, result.output.encoding)
+""",
+        """        assertEquals(2, result.dsp.channelCount)
+        assertEquals(PcmEncoding.PCM_FLOAT, result.output.encoding)
+        assertEquals(FallbackReason.NONE, result.output.fallbackReason)
+""",
+        "internal Float32 DSP test follows shared speaker output behavior",
+    )
     test_path.write_text(tests, encoding="utf-8")
 
     policy_test_path = root / "app/src/test/java/com/music/bitchord/playback/AudioOutputPolicyTest.kt"
@@ -169,6 +204,28 @@ def patch_float_output(root: Path) -> None:
         )
 """,
         "phone route output-policy test",
+    )
+    policy_tests = replace_once(
+        policy_tests,
+        """        assertFalse(
+            AudioOutputPolicy.shouldUseFloatOutput(
+                OutputPcmMode.FLOAT_32,
+                routeKind = AudioRouting.Kind.PHONE,
+                advertisesPcmFloat = true,
+                bluetoothCodecBitDepth = 24,
+            ),
+        )
+""",
+        """        assertTrue(
+            AudioOutputPolicy.shouldUseFloatOutput(
+                OutputPcmMode.FLOAT_32,
+                routeKind = AudioRouting.Kind.PHONE,
+                advertisesPcmFloat = true,
+                bluetoothCodecBitDepth = 24,
+            ),
+        )
+""",
+        "phone Float32 request remains enabled in Bluetooth codec test",
     )
     policy_test_path.write_text(policy_tests, encoding="utf-8")
 
