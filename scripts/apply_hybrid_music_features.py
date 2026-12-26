@@ -2007,6 +2007,7 @@ def patch_search_navigation(root: Path) -> None:
         main,
         "    var selectedTab by rememberSaveable { mutableIntStateOf(0) }\n",
         "    val separateSearchTab by AppSettings.separateSearchTab.collectAsStateWithLifecycle()\n"
+        "    val searchTabPosition by AppSettings.searchTabPosition.collectAsStateWithLifecycle()\n"
         "    var selectedTab by rememberSaveable { mutableIntStateOf(0) }\n"
         "    var lastNavigationTab by rememberSaveable { mutableIntStateOf(0) }\n",
         "remember last selected tab when search is combined",

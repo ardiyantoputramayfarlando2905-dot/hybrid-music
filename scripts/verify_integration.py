@@ -215,6 +215,12 @@ def main() -> int:
         "content = content,\n    )\n}\n",
     ):
         require(token in feature_patch, f"Hybrid Music feature integration is missing {token}")
+    require(
+        feature_patch.count(
+            "val searchTabPosition by AppSettings.searchTabPosition.collectAsStateWithLifecycle()"
+        ) == 2,
+        "Search tab position must be observed in both SettingsSheet and MainActivity",
+    )
     for template in (
         "integration/templates/CustomSyncedLyrics.kt",
         "integration/templates/LyricReffNavigator.kt",
