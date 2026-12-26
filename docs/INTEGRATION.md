@@ -46,6 +46,7 @@ Auvalys/Auralys is a design inspiration reference, not a source-code or asset de
 | Metrolist backup compatibility | Metrolist | Candidate, not integrated | Map playlists, likes, history and settings without overwriting BitChord state |
 | Additional Metrolist video/lyrics behavior | Metrolist | Scope review | Avoid duplicate resolver and presentation pipelines |
 | Display mode selector | Hybrid Music | Integrated by preparation patch | Standard BitChord and optional BitChord Glass |
+| Hybrid in-app updates | Hybrid Music | Partial; CI and device verification pending | Uses this repository's GitHub Releases feed; verifies SHA-256, package identity, versionCode and installed signing certificate; PackageInstaller success removes the temporary APK. |
 | About Hybrid Music identity and links | Hybrid Music | Integrated by preparation patch | Upstream legal attribution remains intact |
 | Indonesian localization | Hybrid Music | Partial | Existing Indonesian resources are retained; known English fall-through strings and product references are patched and require full locale review |
 | Chord display, ambient mode, poster export, tempo/pitch controls | Auvalys-inspired | Future candidates | Require licensed data/assets and performance testing |
