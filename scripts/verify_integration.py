@@ -116,6 +116,7 @@ def main() -> int:
         "README.md",
         "docs/INTEGRATION.md",
         "scripts/prepare_bitchord_base.py",
+        "scripts/apply_hybrid_music_patches.py",
         "scripts/upgrade_bitchord_toolchain.py",
         "scripts/ci_baseline_build.sh",
         "scripts/patch_indonesian_localization.py",
@@ -145,6 +146,7 @@ def main() -> int:
         "resValues = true",
         '"app/build.gradle.kts", "tv/build.gradle.kts", "wearos/build.gradle.kts"' ,
         "for locale_dir in sorted(app_res.glob(\"values-*\")):",
+        "apply_hybrid_music_patches.py",
     ):
         require(token in prepare, f"BitChord preparation patch lacks {token}")
 
@@ -168,6 +170,26 @@ def main() -> int:
         and "manifest_source.replace(old_queries, new_queries, 1)" in prepare
         and "manifest_source = replace_once(" not in prepare,
         "bootstrap manifest patch must not call helpers outside its own scope",
+    )
+
+
+    updater_patch = (ROOT / "scripts/apply_hybrid_music_patches.py").read_text(encoding="utf-8")
+    for token in (
+        "ardiyantoputramayfarlando2905-dot/hybrid-music",
+        "mandatory GitHub asset checksum verification",
+        "PackageInstaller.SessionParams",
+        "HybridMusicInstallReceiver",
+        "areSignerDigestsCompatible",
+        "isNewerVersionCode",
+        "STATUS_SUCCESS",
+    ):
+        require(token in updater_patch, f"Hybrid Music in-app updater patch is missing {token}")
+
+    release_workflow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+    require(
+        "https://wa.me/6285864446855" in release_workflow
+        and "https://wa.me/628132753301" not in release_workflow,
+        "release notes must use the current official WhatsApp contact",
     )
 
     toolchain = (ROOT / "scripts/upgrade_bitchord_toolchain.py").read_text(encoding="utf-8")
