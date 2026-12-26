@@ -278,7 +278,7 @@ def main() -> int:
     ):
         require(token in release_workflow, f"release workflow safety check missing {token}")
     for token in (
-        "actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09",
+        "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
         "actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961",
         "gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb",
         "android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd",
