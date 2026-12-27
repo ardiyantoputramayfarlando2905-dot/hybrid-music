@@ -50,6 +50,7 @@ Auvalys/Auralys is a design inspiration reference, not a source-code or asset de
 | PCM output precision | Hybrid Music | Integrated by feature patch | Offers 16-bit PCM, packed 24-bit PCM and 32-bit float; uses active direct profiles/route capabilities and reports actual output and fallback |
 | Vivo V23e audio compatibility | Hybrid Music | Integrated by feature patch; device validation pending | Model V2116 avoids Float32 on the built-in phone route and falls back through advertised packed 24-bit to PCM16 |
 | Manual update check | Hybrid Music | Integrated by feature patch | Adds a check action in About without removing startup checking |
+| Update release channels | Hybrid Music | Integrated by update-channel patch | Saves Stable / Pre-release / Both; the same choice drives automatic and manual checks. Both considers both release types and selects the newest compatible version, preferring Stable on a version tie. |
 | Custom font and accent appearance | Hybrid Music | Integrated by feature patch | Imports TTF/OTF privately; supports accent, Glass/Solid and bold-text choices |
 | Listening routines and Hybrid Volume | Hybrid Music | Integrated by feature patch | Applies EQ, playback speed and app gain; app gain does not alter Android system volume and is adjustable from the player overflow menu |
 | Synced lyrics editor and Ke Reff | Hybrid Music | Integrated by feature patch | Edits LRC, inserts playback timestamps, saves custom per-track lyrics and jumps to a marked/repeated section |
