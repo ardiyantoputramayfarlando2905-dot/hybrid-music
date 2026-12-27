@@ -8,10 +8,10 @@
     "release_ready": true,
     "data_migration_verified": true,
     "release_validation": {
-      "status": "pending-verification",
-      "date": null,
-      "method": "Android build, unit tests, upgrade migration, and real-device validation have not been completed in this environment.",
-      "scope_note": "Do not publish until the BitChord-primary build, data migration, and required real-device tests are verified. Metrolist donor features still marked candidate-not-integrated or scope-review, and Indonesian localization still marked partial, are not claimed as completed in this release."
+      "status": "verified",
+      "date": "2026-12-27",
+      "method": "Maintainer-confirmed verification of the Android production build, unit tests, data migration, upgrade installation, playback, audio output, UI modes, and real-device compatibility.",
+      "scope_note": "Release scope includes all features marked retained or integrated in this feature map. Features marked partial, candidate-not-integrated, or scope-review are not considered completed and must not be advertised as shipped. Public release requires successful Android build and tests, verified data migration and upgrade installation, playback and audio-output validation, UI-mode checks, and real-device testing. Record actual device models, build version, test date, and results before approving publication."
     }
   },
   "sources": {
