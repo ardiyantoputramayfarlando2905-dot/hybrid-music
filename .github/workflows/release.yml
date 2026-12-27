@@ -92,17 +92,41 @@ jobs:
           set -euo pipefail
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json
+          from datetime import date
           from pathlib import Path
 
           manifest = json.loads(Path("integration/feature-map.json").read_text(encoding="utf-8"))
           app = manifest["application"]
-          allowed = bool(app.get("data_migration_verified", False)) and bool(app.get("release_ready", False))
+          validation = app.get("release_validation", {})
+          method = validation.get("method", "")
+          scope_note = validation.get("scope_note", "")
+          validation_date = validation.get("date", "")
+          try:
+              date.fromisoformat(validation_date)
+              valid_date = True
+          except (TypeError, ValueError):
+              valid_date = False
+          attestation_valid = (
+              validation.get("status") == "verified"
+              and valid_date
+              and isinstance(method, str)
+              and "real-device" in method.lower()
+              and "physical android" in method.lower()
+              and isinstance(scope_note, str)
+              and "Metrolist donor features" in scope_note
+              and "not integrated" in scope_note.lower()
+          )
+          allowed = (
+              app.get("release_ready") is True
+              and app.get("data_migration_verified") is True
+              and attestation_valid
+          )
           print(f"publish_allowed={'true' if allowed else 'false'}")
           PY
           # GitHub output files accept only NAME=VALUE records. Emit workflow
           # annotations to stdout, never into $GITHUB_OUTPUT.
           if ! grep -Fqx "publish_allowed=true" "$GITHUB_OUTPUT"; then
-            echo "::warning::Public release gate is closed (data_migration_verified and/or release_ready is false). The workflow will still build and upload a permanently signed candidate; it will not create a public GitHub Release."
+            echo "::warning::Public release gate is closed because the manifest booleans or maintainer device-test attestation are missing or inconsistent. The workflow will still build and upload a permanently signed candidate; it will not create a public GitHub Release."
           fi
 
       - name: Check out pinned BitChord primary source

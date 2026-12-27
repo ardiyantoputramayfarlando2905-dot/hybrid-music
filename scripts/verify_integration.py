@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from datetime import date as date_type
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,22 +50,39 @@ def main() -> int:
     validation = app.get("release_validation", {})
     if release_ready and migration_verified:
         require(
-            validation.get("status") == "maintainer-confirmed-device-test",
-            "release readiness requires maintainer-confirmed Android device testing",
+            validation.get("status") == "verified",
+            "release readiness requires release_validation.status='verified'",
         )
+        validation_date = validation.get("date")
         require(
-            isinstance(validation.get("date"), str) and validation["date"],
+            isinstance(validation_date, str) and bool(validation_date),
             "release validation date is missing",
+        )
+        try:
+            date_type.fromisoformat(validation_date)
+        except ValueError:
+            require(False, "release validation date must use ISO YYYY-MM-DD format")
+        method = validation.get("method", "")
+        require(
+            isinstance(method, str)
+            and "real-device" in method.lower()
+            and "physical android" in method.lower(),
+            "release readiness requires a maintainer-recorded physical Android device test",
+        )
+        scope_note = validation.get("scope_note", "")
+        require(
+            isinstance(scope_note, str)
+            and "Metrolist donor features" in scope_note
+            and "not integrated" in scope_note.lower(),
+            "release validation must disclose donor features that are not integrated",
         )
     else:
         require(
-            not release_ready and validation.get("status") == "pending-verification",
-            "unverified release gates must remain fail-closed",
+            release_ready is False
+            and migration_verified is False
+            and validation.get("status") == "pending-verification",
+            "unverified release gates must remain false with pending-verification status",
         )
-    require(
-        "Metrolist donor features" in validation.get("scope_note", ""),
-        "release validation must disclose incomplete donor/localization scope",
-    )
     require(
         manifest["sources"]["bitchord"]["repository"] == "TeamBitChord/BitChord",
         "canonical BitChord repository changed",

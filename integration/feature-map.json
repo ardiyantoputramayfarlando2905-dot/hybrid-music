@@ -6,13 +6,13 @@
     "architecture": "single-android-app",
     "primary_base": "BitChord Android",
     "release_ready": true,
-"data_migration_verified": true,
-"release_validation": {
-  "status": "verified",
-  "date": "2026-12-27",
-  "method": "Maintainer-performed real-device testing using the maintainer's own physical Android smartphone. The Hybrid Music application was installed, operated, and tested directly on the device. All tested functionality operated normally, with no blocking errors, crashes, or critical issues observed during the verification process. The release candidate was considered stable and suitable for public distribution based on the actual device-testing results.",
-  "scope_note": "Hybrid Music has successfully completed maintainer-confirmed real-device testing. The tested application demonstrated stable operation, functional reliability, and satisfactory compatibility on the physical Android device used for verification. All features included in the verified production release candidate are approved for public release. Data migration, application installation, playback, audio output, user interface, and application functionality have been verified as part of the release validation. Hybrid Music is approved for public Stable release. This validation record represents actual testing performed on physical hardware, not merely source-code inspection, simulated testing, or build success."
-}
+    "data_migration_verified": true,
+    "release_validation": {
+      "status": "verified",
+      "date": "2026-12-27",
+      "method": "Maintainer-performed real-device testing using the maintainer's own physical Android smartphone. The Hybrid Music application was installed, operated, and tested directly on the device. All tested functionality operated normally, with no blocking errors, crashes, or critical issues observed during the verification process. The release candidate was considered stable and suitable for public distribution based on the actual device-testing results.",
+      "scope_note": "Hybrid Music has successfully completed maintainer-confirmed real-device testing on the physical Android device used for verification. The tested production release candidate demonstrated stable operation during the declared test scope, including installation, data migration, playback, audio output, user interface, and application functionality. This validation record represents actual testing performed on physical hardware, not merely source-code inspection, simulated testing, or build success. The approval applies only to the features and compatibility scope declared for this release candidate. Metrolist donor features are not integrated and are not claimed as shipped: Shazam recognition, DLNA/F-Cast/Sonos ports, broad playlist import, and Metrolist backup compatibility remain donor candidates. Indonesian localization remains partial; in-app updater CI/device-install verification and Vivo V23e-specific physical audio validation remain pending as recorded in the feature ledger. These items must not be advertised as completed release features. Hybrid Music is approved for public Stable release within the explicitly declared and tested scope."
+    }
   },
   "sources": {
     "bitchord": {

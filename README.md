@@ -2,7 +2,7 @@
 
 **Hybrid Music** is an Android music player whose primary application foundation is **BitChord**. Metrolist is retained as a pinned source of selected features that can be adapted without introducing a second app shell or playback stack.
 
-> **Migration status: engineering candidate. Not yet approved as a public release.**
+> **Current public release: v6.0.0.** The main-branch manifest records maintainer-confirmed release readiness and data-migration verification dated 2026-12-27 for the declared release scope. Each subsequent public release still requires a passing source audit, build, signing/version checks, and explicit device-test confirmation; the manifest alone does not publish an APK.
 
 ## Primary foundation
 

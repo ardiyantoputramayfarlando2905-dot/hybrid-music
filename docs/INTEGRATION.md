@@ -70,16 +70,22 @@ The Android resource layer and Compose Multiplatform resource layer both require
 
 ## Data migration and compatibility gate
 
-A BitChord base switch changes database, preferences and cache implementations. Keeping the same application ID alone does not prove existing Metrolist-based Hybrid Music user data is migrated. Before public release, test an upgrade install with the permanent signing key and verify import of playlists, likes, listening history, settings and backups. Old database files must not be deleted as part of migration.
+The current `integration/feature-map.json` records `release_ready: true` and `data_migration_verified: true`, with `release_validation.status: "verified"` dated `2026-12-27`. This is the maintainer's recorded physical-device validation attestation. The source audit checks that the record is present, well-formed and consistent; it does not independently repeat or certify the physical-device test.
 
-The feature map therefore keeps both `release_ready` and `data_migration_verified` false. The manual publishing workflow refuses to publish until both are explicitly verified.
+Keeping the same application ID alone does not prove that an existing Hybrid Music installation can be upgraded safely. The maintainer's validation record must be backed by an actual upgrade-install test with the permanent signing key and verification of playlists, likes, listening history, settings and backups. Old database files must not be deleted as part of migration. Keep either release boolean false and the validation status pending until that evidence exists; do not mark a gate true merely to make CI pass.
 
 ## Release gates
 
-`release_ready` remains `false` until:
-1. pinned-source audit, Android unit tests and APK build pass;
-2. existing Hybrid Music user-data migration is tested on an upgrade install;
-3. playback, downloads, lyrics, casting, DSD, USB output and both visual modes pass real-device tests;
-4. Metrolist donor candidates are either ported and tested or clearly documented as unavailable;
-5. GPL and third-party notices are complete for the exact built source revision;
-6. APK signing, package identity, alignment and source-archive checks pass.
+The public release workflow requires all of the following:
+
+1. Both manifest gates are JSON booleans set to `true`.
+2. `release_validation.status` is `verified`, its date is a valid ISO date, and its method records real-device testing on physical Android hardware.
+3. The validation scope note explicitly discloses Metrolist donor features that remain unintegrated.
+4. Pinned-source audit, Android unit tests and the production APK build pass.
+5. The release APK has the expected package identity, alignment and valid signature; the configured permanent signing certificate matches the previous public release.
+6. The new versionCode is higher than the previous published version, and the workflow's manual device-test confirmation is enabled for publish mode.
+7. GPL and third-party notices are included for the exact built source revision.
+
+The feature ledger remains authoritative about individual feature completeness. A release approval does not convert `candidate-not-integrated`, `scope-review` or `partial` items into shipped features. In particular, Metrolist donor candidates, incomplete Indonesian localization, pending in-app updater CI/device-install verification and pending Vivo V23e-specific physical audio validation must remain accurately disclosed and must not be advertised as completed.
+
+A source-audit pass is not a build pass, and a build pass is not a device-test pass. The workflow performs those checks separately and creates a public GitHub Release only when every automated gate and explicit maintainer confirmation succeeds.
