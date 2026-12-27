@@ -198,6 +198,17 @@ def main() -> int:
 """,
         "channel-aware release candidate lookup",
     )
+    checker = replace_once(
+        checker,
+        """            if (candidate == null) {
+                _checkState.value = CheckState.UNAVAILABLE
+""",
+        """            if (candidate == null) {
+                _available.value = null
+                _checkState.value = CheckState.UNAVAILABLE
+""",
+        "clear stale update when selected channel has no compatible release",
+    )
     checker_path.write_text(checker, encoding="utf-8")
 
     # The About selector and manual Check action share the same saved channel.
