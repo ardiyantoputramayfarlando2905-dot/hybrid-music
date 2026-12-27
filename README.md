@@ -49,6 +49,13 @@ Hybrid Music is developed and maintained by **Putra Mayfarlando Ardiyanto**.
 
 The in-app settings include **Tentang Hybrid Music**, with maintainer details and official links. Upstream copyright and contributor attribution remain in source and legal notices.
 
+
+## In-app update channels
+
+The in-app updater checks this repository's GitHub Releases feed. In Settings, choose **Stable**, **Pre-release**, or **Both**. The saved selection applies to both the automatic check at startup and the manual Check for updates action. **Both** scans both release types and offers the newest compatible version; when stable and pre-release entries have the same version, the stable release wins. The default is **Both** so neither release channel is excluded.
+
+APK downloads still require the published SHA-256 digest, matching package identity, a higher versionCode and a compatible installed signing certificate before Android's installer is opened.
+
 ## Build and release
 
 GitHub Actions checks the exact pinned BitChord and Metrolist source revisions, prepares BitChord as Hybrid Music, runs Android unit tests and builds signed production APK candidates. Baseline artifacts use a temporary CI key and **cannot update an installation signed with the permanent release key**.
