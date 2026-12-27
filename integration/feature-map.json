@@ -213,6 +213,13 @@
       "reason": "Adds an explicit About-screen check while retaining the existing automatic startup check and exposing the shared check result state."
     },
     {
+      "id": "hybrid-update-release-channels",
+      "owner": "hybrid",
+      "status": "integrated",
+      "implementation": "scripts/apply_hybrid_music_update_channels.py",
+      "reason": "Adds a persisted Stable, Pre-release or Both selector shared by automatic startup and manual checks. Both scans both release types and selects the newest compatible version, preferring Stable when version numbers tie."
+    },
+    {
       "id": "hybrid-custom-appearance",
       "owner": "hybrid",
       "status": "integrated",
