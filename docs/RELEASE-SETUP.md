@@ -1,6 +1,6 @@
 # Hybrid Music Release Setup
 
-Hybrid Music already has published Android releases. **Use the exact same permanent signing keystore that signed the existing v1.0.0–v3.0.0 APKs. Never generate a replacement keystore for an update.** A different key will prevent Android from installing the new app over an existing Hybrid Music installation.
+Hybrid Music already has published Android releases. **Use the exact same permanent signing keystore that signed all previously published Hybrid Music APKs (the latest public stable release is v6.0.0). Never generate a replacement keystore for an update.** A different key will prevent Android from installing the new app over an existing Hybrid Music installation.
 
 Do not send signing passwords, the keystore file, or its Base64 contents in chat.
 
@@ -49,7 +49,7 @@ After the BitChord-primary changes are merged to `main`:
 
 1. Open Actions and select **Publish Hybrid Music Release**.
 2. Run on `main` using `candidate` mode.
-3. Use version `4.0.0` and Android versionCode `159`; later builds must increase the code.
+3. Use version `7.1.0` and Android versionCode `162` for the next candidate after the v7.0.0 / 161 candidate. Later builds must increase the code.
 4. Download the signed candidate artifact.
 5. Verify its signing certificate fingerprint matches the existing releases before installation.
 6. Back up important data, then test upgrade installation over the current Hybrid Music package. Check playlists, liked songs, listening history, settings, downloads and backups before accepting the migration.
@@ -58,7 +58,7 @@ The baseline CI workflow uses a temporary key. Its APK cannot update an installa
 
 ## 5. Publish only after the candidate passes
 
-Run the manual workflow on `main`, using a version and versionCode higher than the latest public release. Choose `publish` and confirm that the exact build was tested on a real Android device. Leave `prerelease` disabled for a stable public release; enable it only for a beta/pre-release.
+Run the manual workflow on `main`, using a version and versionCode higher than the latest public release. Choose `publish` and confirm that the exact build was tested on a real Android device. Leave `prerelease` disabled for a stable public release. For a pre-release, use a distinct version such as `7.1.0-beta1` and enable `prerelease`. The in-app updater's Stable / Pre-release / Both preference determines which published channel is checked.
 
 The release workflow reads `integration/feature-map.json`. Public publishing remains fail-closed unless both `release_ready` and `data_migration_verified` are true and their maintainer-confirmed device-test record is present. The workflow also requires the explicit device-test confirmation input.
 

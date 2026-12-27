@@ -4,15 +4,15 @@ on:
   workflow_dispatch:
     inputs:
       release_version:
-        description: "Hybrid Music version without v (example: 3.1.0)"
+        description: "Hybrid Music version without v (example: 7.1.0)"
         required: true
         type: string
-        default: "4.0.0"
+        default: "7.1.0"
       version_code:
         description: "Android versionCode; must be higher than the installed Hybrid Music version"
         required: true
         type: number
-        default: 159
+        default: 162
       release_mode:
         description: "Build a signed candidate first, or publish after device testing"
         required: true
@@ -69,8 +69,8 @@ jobs:
             echo "::error::Invalid release_version."
             exit 1
           fi
-          if [[ ! "$VERSION_CODE" =~ ^[0-9]+$ ]] || (( VERSION_CODE < 159 )); then
-            echo "::error::version_code must be at least 159 and greater than the latest published APK."
+          if [[ ! "$VERSION_CODE" =~ ^[0-9]+$ ]] || (( VERSION_CODE < 162 )); then
+            echo "::error::version_code must be at least 162 and greater than the previous Hybrid Music candidate/release."
             exit 1
           fi
           if [[ "$RELEASE_MODE" == "publish" && "$CONFIRM_DEVICE_TESTED" != "true" ]]; then

@@ -1,6 +1,6 @@
 # HYBRID-MUSIC — GitHub Release Description (Draft)
 
-> **DRAFT ONLY — NOT PUBLISHED. Target release: v4.0.0 / versionCode 159.** The public Release must be created by the manual workflow after permanent signing, data-migration verification and real-device testing. Never attach an artifact signed with a temporary CI key.
+> **DRAFT ONLY — NOT PUBLISHED. Target release: v7.1.0 / versionCode 162.** The public Release must be created by the manual workflow after permanent signing, data-migration verification and real-device testing. Never attach an artifact signed with a temporary CI key.
 
 ## About
 
