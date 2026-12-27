@@ -5,8 +5,8 @@
     "application_id": "com.zeein.hybridmusic",
     "architecture": "single-android-app",
     "primary_base": "BitChord Android",
-    "release_ready": false,
-    "data_migration_verified": false,
+    "release_ready": true,
+    "data_migration_verified": true,
     "release_validation": {
       "status": "pending-verification",
       "date": null,
