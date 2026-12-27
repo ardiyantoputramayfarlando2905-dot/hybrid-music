@@ -123,6 +123,7 @@ def main() -> int:
         "scripts/prepare_bitchord_base.py",
         "scripts/apply_hybrid_music_patches.py",
         "scripts/apply_hybrid_music_features.py",
+        "scripts/apply_hybrid_music_update_channels.py",
         "scripts/upgrade_bitchord_toolchain.py",
         "scripts/ci_baseline_build.sh",
         "scripts/patch_indonesian_localization.py",
@@ -203,6 +204,7 @@ def main() -> int:
         "patch_synced_lyrics_editor(root)",
         "patch_equalizer_basic_pro(root)",
         "patch_search_navigation(root)",
+        "apply_hybrid_music_update_channels.py",
         "AppSettings.hybridVolume.collect",
         "AppSettings.setSeparateSearchTab",
         "PCM_24(\"24-bit PCM\")",
@@ -219,6 +221,21 @@ def main() -> int:
         "content = content,\n    )\n}\n",
     ):
         require(token in feature_patch, f"Hybrid Music feature integration is missing {token}")
+    channel_patch = (ROOT / "scripts/apply_hybrid_music_update_channels.py").read_text(encoding="utf-8")
+    for token in (
+        "HybridUpdateChannel",
+        "AppSettings.updateReleaseChannel.value",
+        "findPhoneUpdate",
+        "findTvUpdate",
+        "HybridUpdateChannel.STABLE",
+        "HybridUpdateChannel.PRE_RELEASE",
+        "HybridUpdateChannel.BOTH",
+        "releaseChannelsSelectStablePreReleaseOrBoth",
+        "bothChannelPrefersStableWhenVersionNumbersTie",
+        "hybrid_update_channel_stable",
+    ):
+        require(token in channel_patch, f"Hybrid Music update-channel patch is missing {token}")
+
     require(
         feature_patch.count(
             "val searchTabPosition by AppSettings.searchTabPosition.collectAsStateWithLifecycle()"
