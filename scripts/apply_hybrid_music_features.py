@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+import subprocess
 import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -2144,6 +2145,11 @@ def main() -> int:
     patch_synced_lyrics_editor(root)
     patch_equalizer_basic_pro(root)
     patch_search_navigation(root)
+    update_channel_patcher = Path(__file__).with_name("apply_hybrid_music_update_channels.py")
+    if not update_channel_patcher.is_file():
+        raise SystemExit(f"Hybrid Music update-channel patch is missing: {update_channel_patcher}")
+    subprocess.run([sys.executable, str(update_channel_patcher), str(root)], check=True)
+    print("PASS: Stable, Pre-release and Both update-channel selection is integrated.")
     print("PASS: Float32 is attempted on compatible shared and direct Android routes.")
     print("PASS: PCM16 fallback is reported only when the configured audio sink cannot open Float32.")
     return 0
