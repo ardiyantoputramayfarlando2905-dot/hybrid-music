@@ -205,11 +205,9 @@ def main() -> int:
     screen = screen_path.read_text(encoding="utf-8")
     screen = replace_once(
         screen,
+        "import com.music.bitchord.data.AppUpdateChecker\n",
         "import com.music.bitchord.data.AppUpdateChecker\n"
-        "import com.music.bitchord.data.settings.AppSettings\n",
-        "import com.music.bitchord.data.AppUpdateChecker\n"
-        "import com.music.bitchord.data.settings.HybridUpdateChannel\n"
-        "import com.music.bitchord.data.settings.AppSettings\n",
+        "import com.music.bitchord.data.settings.HybridUpdateChannel\n",
         "update-channel SettingsSheet import",
     )
     screen = replace_once(
