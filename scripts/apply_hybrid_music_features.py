@@ -1061,6 +1061,7 @@ def patch_manual_update_check(root: Path) -> None:
             val release = candidate.release
             val url = release["html_url"]?.jsonPrimitive?.contentOrNull
             if (url == null) {
+                _available.value = null
                 _checkState.value = CheckState.UNAVAILABLE
                 return@withContext
             }
