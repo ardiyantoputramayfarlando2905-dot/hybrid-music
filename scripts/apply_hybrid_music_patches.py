@@ -461,13 +461,13 @@ class HybridMusicInstallReceiver : BroadcastReceiver() {
     )
     selection_test_source = replace_once(
         selection_test_source,
-        """    @Test
+        '''    @Test
     fun `TV skips a newer release that has no TV APK`() {
-""",
-        """    @Test
+''',
+        '''    @Test
     fun `assets without a valid SHA-256 are not selectable`() {
         val incomplete = Json.parseToJsonElement(
-            """ + '"""{"assets":[{"name":"BitChordTV-v1.11.apk","browser_download_url":"https://x/tv.apk","state":"uploaded","size":100}]}"""' + """,
+            """{"assets":[{"name":"BitChordTV-v1.11.apk","browser_download_url":"https://x/tv.apk","state":"uploaded","size":100}]}"""
         ).jsonObject
         assertNull(AppUpdateChecker.selectUpdateApk(incomplete, emptyList(), "BitChordTV-"))
     }
@@ -475,14 +475,14 @@ class HybridMusicInstallReceiver : BroadcastReceiver() {
     @Test
     fun `assets without HTTPS URLs are not selectable`() {
         val insecure = Json.parseToJsonElement(
-            """ + '"""{"assets":[{"name":"BitChordTV-v1.11.apk","browser_download_url":"http://x/tv.apk","state":"uploaded","digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size":100}]}"""' + """,
+            """{"assets":[{"name":"BitChordTV-v1.11.apk","browser_download_url":"http://x/tv.apk","state":"uploaded","digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size":100}]}"""
         ).jsonObject
         assertNull(AppUpdateChecker.selectUpdateApk(insecure, emptyList(), "BitChordTV-"))
     }
 
     @Test
     fun `TV skips a newer release that has no TV APK`() {
-""",
+''',
         "cover secure asset filtering in update selection tests",
     )
     selection_test_file.write_text(selection_test_source, encoding="utf-8")
