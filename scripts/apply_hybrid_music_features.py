@@ -434,6 +434,240 @@ def patch_float_output(root: Path) -> None:
     test_path.write_text(negotiator_tests, encoding="utf-8")
 
 
+def patch_audio_route_precision_truth(root: Path) -> None:
+    """Negotiate only formats the selected sink can actually open."""
+    policy_path = root / "app/src/main/java/com/music/bitchord/playback/AudioOutputPolicy.kt"
+    policy = policy_path.read_text(encoding="utf-8")
+    policy = replace_region(
+        policy,
+        "        if (routeKind == AudioRouting.Kind.BLUETOOTH &&\n",
+        "    }\n\n    /** Samsung's vendor FLAC decoder",
+        """        // An authoritative high-bit-depth Bluetooth codec needs float PCM
+        // upstream even when AudioDeviceInfo omits the A2DP codec's wire format.
+        if (routeKind == AudioRouting.Kind.BLUETOOTH && (bluetoothCodecBitDepth ?: 0) > 16) {
+            return true
+        }
+        if (requestedMode == OutputPcmMode.PCM_16) return false
+        if (routeKind == AudioRouting.Kind.PHONE && isVivoV23e(deviceModel, deviceManufacturer)) {
+            return false
+        }
+        // The phone mixer is attempted only when higher precision was requested;
+        // the AudioTrack configure result remains the authority.
+        return routeKind == AudioRouting.Kind.PHONE || advertisesPcmFloat
+""",
+        "request higher-precision output on supported routes without overriding phone PCM16",
+    )
+    policy = replace_once(
+        policy,
+        """ * The shared speaker route is probed for Float32 when requested, while external
+ * routes use their active format capabilities. The actual AudioTrack configure
+ * result remains authoritative and drives any fallback.
+""",
+        """ * The active AudioTrack configuration confirms the shared output format.
+ * The V2116 phone route retains its PCM16 safety cap. Authoritative high-bit-depth
+ * Bluetooth codec telemetry may request Float32 upstream; ordinary external
+ * routes require an advertised Float32 profile.
+""",
+        "document route-specific Float32 negotiation and measurement",
+    )
+    policy_path.write_text(policy, encoding="utf-8")
+
+    negotiator_path = root / "app/src/main/java/com/music/bitchord/playback/audio/OutputNegotiator.kt"
+    negotiator = negotiator_path.read_text(encoding="utf-8")
+    negotiator = replace_once(
+        negotiator,
+        "        val advertisesPcm24 = advertisedEncodings.contains(AudioFormat.ENCODING_PCM_24BIT_PACKED)\n",
+        "        val advertisesPcm24 = advertisedEncodings.contains(AudioFormat.ENCODING_PCM_24BIT_PACKED)\n"
+        "        val btCodecBitDepth = bluetoothTelemetry?.takeIf { it.isConnected && it.isAuthoritative }?.bitDepth\n",
+        "read authoritative Bluetooth codec precision before choosing a sink",
+    )
+    negotiator = replace_once(
+        negotiator,
+        """if (requestedMode == OutputPcmMode.FLOAT_32 && directSupport.supportsFloat && delegateSupportsFloat &&
+            !(routeKind == AudioRouting.Kind.PHONE && AudioOutputPolicy.isVivoV23e())
+        ) {""",
+        """if ((requestedMode != OutputPcmMode.PCM_16 ||
+            routeKind == AudioRouting.Kind.BLUETOOTH && (btCodecBitDepth ?: 0) > 16) &&
+            directSupport.supportsFloat && delegateSupportsFloat &&
+            !(routeKind == AudioRouting.Kind.PHONE && AudioOutputPolicy.isVivoV23e())
+        ) {""",
+        "allow verified direct Float32 when PCM24 or a high-bit Bluetooth codec is selected",
+    )
+    negotiator = replace_once(
+        negotiator,
+        "        // Priority 3C: Direct PCM16\n",
+        """        // Prefer a Float32 sink that can be opened over a direct PCM16
+        // fallback. Device profiles alone are not proof: delegateSupportsFloat
+        // comes from the active route policy and AudioTrack confirms the result.
+        val canUseFloat = AudioOutputPolicy.shouldUseFloatOutput(
+            requestedMode,
+            routeKind,
+            advertisesFloat,
+            bluetoothCodecBitDepth = btCodecBitDepth,
+        ) && delegateSupportsFloat
+        if (canUseFloat) {
+            return OutputDescriptor(
+                transport = TransportType.AUDIO_TRACK,
+                encoding = PcmEncoding.PCM_FLOAT,
+                sampleRateHz = sampleRateHz,
+                channelCount = channelCount,
+                isDirect = false,
+                systemMixerRateHz = knownSystemMixerRateHz,
+                fallbackReason = FallbackReason.NONE,
+                fallbackDetail = null,
+            )
+        }
+
+        // Priority 3C: Direct PCM16
+""",
+        "prefer shared Float32 over an available 16-bit direct fallback",
+    )
+    negotiator = replace_region(
+        negotiator,
+        "        // 3. External Route Advertised Capabilities (Normal AudioTrack with framework mixing)\n",
+        "        // Check 24-bit advertised:\n",
+        "        // Float32 was evaluated above, before the direct PCM16 fallback.\n\n",
+        "avoid selecting a lower-precision shared or direct fallback before Float32",
+    )
+    negotiator_path.write_text(negotiator, encoding="utf-8")
+
+    service_path = root / "app/src/main/java/com/music/bitchord/playback/PlaybackService.kt"
+    service = service_path.read_text(encoding="utf-8")
+    service = replace_once(
+        service,
+        """        if (routeKind == AudioRouting.Kind.PHONE) {
+            return PcmEncoding.PCM_16BIT
+        }
+
+""",
+        "",
+        "allow phone route policy to attempt Float32 when requested",
+    )
+    service = replace_once(
+        service,
+        "            systemMixerRateHz = if (routeKind == AudioRouting.Kind.USB) 48000 else null,\n",
+        "            systemMixerRateHz = null,\n",
+        "do not report an unmeasured USB mixer rate",
+    )
+    service = replace_once(
+        service,
+        "            knownSystemMixerRateHz = if (routeKind == AudioRouting.Kind.USB) 48000 else null,\n",
+        "            knownSystemMixerRateHz = null,\n",
+        "do not negotiate against an assumed USB mixer rate",
+    )
+    service_path.write_text(service, encoding="utf-8")
+
+    # The standard Media3 sink carries Float32 or PCM16. Packed PCM24 and
+    # integer PCM32 are reserved for the separate verified bit-perfect USB path.
+    tests_path = root / "app/src/test/java/com/music/bitchord/playback/AudioOutputPolicyTest.kt"
+    tests = tests_path.read_text(encoding="utf-8")
+    if "pcm24RequestUsesFloatWhenThePhoneMixerCanOpenIt" not in tests:
+        closing = tests.rfind("\n}")
+        if closing < 0:
+            raise SystemExit("AudioOutputPolicyTest: class closing brace not found")
+        additions = """
+    @Test
+    fun pcm24RequestUsesFloatWhenThePhoneMixerCanOpenIt() {
+        assertTrue(
+            AudioOutputPolicy.shouldUseFloatOutput(
+                OutputPcmMode.PCM_24,
+                routeKind = AudioRouting.Kind.PHONE,
+                advertisesPcmFloat = false,
+                deviceModel = "test-device",
+                deviceManufacturer = "test-vendor",
+            ),
+        )
+        assertFalse(
+            AudioOutputPolicy.shouldUseFloatOutput(
+                OutputPcmMode.PCM_24,
+                routeKind = AudioRouting.Kind.PHONE,
+                advertisesPcmFloat = true,
+                deviceModel = "V2116",
+                deviceManufacturer = "vivo",
+            ),
+        )
+    }
+
+    @Test
+    fun pcm24BluetoothRequestUsesAuthoritativeHighBitCodec() {
+        assertTrue(
+            AudioOutputPolicy.shouldUseFloatOutput(
+                OutputPcmMode.PCM_24,
+                routeKind = AudioRouting.Kind.BLUETOOTH,
+                advertisesPcmFloat = false,
+                bluetoothCodecBitDepth = 24,
+            ),
+        )
+        assertFalse(
+            AudioOutputPolicy.shouldUseFloatOutput(
+                OutputPcmMode.PCM_24,
+                routeKind = AudioRouting.Kind.BLUETOOTH,
+                advertisesPcmFloat = false,
+                bluetoothCodecBitDepth = 16,
+            ),
+        )
+    }
+"""
+        tests = tests[:closing] + additions + tests[closing:]
+    tests_path.write_text(tests, encoding="utf-8")
+
+    negotiator_tests_path = root / "app/src/test/java/com/music/bitchord/playback/audio/OutputNegotiatorTest.kt"
+    tests = negotiator_tests_path.read_text(encoding="utf-8")
+    if "phonePcm24RequestPrefersFloatOverAnAvailablePcm16DirectTrack" not in tests:
+        closing = tests.rfind("\n}")
+        if closing < 0:
+            raise SystemExit("OutputNegotiatorTest: class closing brace not found")
+        additions = """
+    @Test
+    fun phonePcm24RequestPrefersFloatOverAnAvailablePcm16DirectTrack() {
+        val directSupport = DirectAudioProbe.DirectSupport(
+            isDirectSupported = true,
+            isOffloadSupported = false,
+            supportsFloat = false,
+            supportsPcm24 = false,
+            supportsPcm16 = true,
+            description = "PCM16 direct only",
+        )
+        val result = OutputNegotiator.negotiate(
+            source = flac96kHz24BitSource,
+            decoderName = "c2.android.flac.decoder",
+            sampleRateHz = 96000,
+            channelCount = 2,
+            routeKind = AudioRouting.Kind.PHONE,
+            deviceName = "Built-in speaker",
+            advertisedEncodings = listOf(AudioFormat.ENCODING_PCM_16BIT),
+            advertisedSampleRates = listOf(48000),
+            requestedMode = OutputPcmMode.PCM_24,
+            directSupport = directSupport,
+            delegateSupportsFloat = true,
+            delegateSupportsPcm24 = false,
+        )
+        assertEquals(PcmEncoding.PCM_FLOAT, result.output.encoding)
+        assertFalse(result.output.isDirect)
+        assertEquals(FallbackReason.NONE, result.output.fallbackReason)
+    }
+
+    @Test
+    fun explicitPcm16OnPhoneDoesNotPromoteToFloat() {
+        val result = OutputNegotiator.negotiate(
+            source = flac96kHz24BitSource,
+            decoderName = "c2.android.flac.decoder",
+            sampleRateHz = 96000,
+            channelCount = 2,
+            routeKind = AudioRouting.Kind.PHONE,
+            deviceName = "Built-in speaker",
+            advertisedEncodings = listOf(AudioFormat.ENCODING_PCM_16BIT),
+            advertisedSampleRates = listOf(48000),
+            requestedMode = OutputPcmMode.PCM_16,
+            delegateSupportsFloat = true,
+        )
+        assertEquals(PcmEncoding.PCM_16BIT, result.output.encoding)
+    }
+"""
+        tests = tests[:closing] + additions + tests[closing:]
+    negotiator_tests_path.write_text(tests, encoding="utf-8")
+
+
 def patch_output_status_accuracy(root: Path) -> None:
     status_path = root / "app/src/main/java/com/music/bitchord/playback/AudioOutputStatus.kt"
     status = status_path.read_text(encoding="utf-8")
@@ -524,6 +758,7 @@ def patch_output_status_accuracy(root: Path) -> None:
         """    private fun encodingLabelForEncoding(encoding: Int): String = when (encoding) {
         AudioFormat.ENCODING_PCM_FLOAT -> "32-bit float"
         AudioFormat.ENCODING_PCM_24BIT_PACKED -> "24-bit PCM"
+        AudioFormat.ENCODING_PCM_32BIT -> "32-bit integer PCM"
         AudioFormat.ENCODING_PCM_16BIT -> "16-bit PCM"
         else -> "PCM ($encoding)"
     }
@@ -547,6 +782,18 @@ def patch_output_status_accuracy(root: Path) -> None:
         }
 """,
         "report lower precision without mislabeling a successful sink as failure",
+    )
+    status = replace_once(
+        status,
+        """        AudioFormat.ENCODING_PCM_24BIT_PACKED -> "24-bit PCM"
+        AudioFormat.ENCODING_PCM_32BIT -> "32-bit PCM"
+""",
+        """        AudioFormat.ENCODING_PCM_24BIT_PACKED ->
+            if (snapshot.precisionFallback) "24-bit PCM fallback" else "24-bit PCM"
+        AudioFormat.ENCODING_PCM_32BIT ->
+            if (snapshot.precisionFallback) "32-bit integer PCM fallback" else "32-bit integer PCM"
+""",
+        "show fallback when measured packed/integer precision is below the selected mode",
     )
     status_path.write_text(status, encoding="utf-8")
 
@@ -600,109 +847,14 @@ def append_compose_strings(path: Path, entries: list[tuple[str, str]]) -> None:
 
 
 def patch_lyrics_alignment(root: Path) -> None:
-    settings_path = root / "app/src/main/java/com/music/bitchord/data/settings/AppSettings.kt"
-    settings = settings_path.read_text(encoding="utf-8")
-    settings = replace_once(
-        settings,
-        "import com.music.bitchord.ui.player.AutoMixArtworkPreferences\n",
-        "import com.music.bitchord.ui.player.AutoMixArtworkPreferences\n"
-        "import com.music.bitchord.ui.player.LyricsTextAlignment\n",
-        "lyrics alignment settings import",
-    )
-    settings = replace_once(
-        settings,
-        "    val outputPcmMode = MutableStateFlow(OutputPcmMode.PCM_16)\n",
-        "    val outputPcmMode = MutableStateFlow(OutputPcmMode.PCM_16)\n"
-        "    val lyricsTextAlignment = MutableStateFlow(LyricsTextAlignment.LEFT)\n",
-        "lyrics alignment preference state",
-    )
-    settings = replace_once(
-        settings,
-        "        lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)\n"
-        "            .coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)\n",
-        "        lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)\n"
-        "            .coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)\n"
-        "        lyricsTextAlignment.value = runCatching {\n"
-        "            LyricsTextAlignment.valueOf(\n"
-        "                prefs.getString(KEY_LYRICS_TEXT_ALIGNMENT, LyricsTextAlignment.LEFT.name)\n"
-        "                    ?: LyricsTextAlignment.LEFT.name,\n"
-        "            )\n"
-        "        }.getOrDefault(LyricsTextAlignment.LEFT)\n",
-        "restore valid lyrics alignment with legacy-safe default",
-    )
-    settings = replace_once(
-        settings,
-        "    fun setLyricsOffsetMs(value: Int) {\n",
-        "    fun setLyricsTextAlignment(value: LyricsTextAlignment) {\n"
-        "        lyricsTextAlignment.value = value\n"
-        "        prefs.edit().putString(KEY_LYRICS_TEXT_ALIGNMENT, value.name).apply()\n"
-        "    }\n\n"
-        "    fun setLyricsOffsetMs(value: Int) {\n",
-        "persist lyrics alignment preference",
-    )
-    settings = replace_once(
-        settings,
-        '    private const val KEY_LYRICS_OFFSET_MS = "lyrics_offset_ms"\n',
-        '    private const val KEY_LYRICS_OFFSET_MS = "lyrics_offset_ms"\n'
-        '    private const val KEY_LYRICS_TEXT_ALIGNMENT = "lyrics_text_alignment"\n',
-        "lyrics alignment preference key",
-    )
-    settings_path.write_text(settings, encoding="utf-8")
-
+    """Keep upstream automatic lyric lanes; add only the listening milestone."""
     host_path = root / "sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/PlayerHost.kt"
     host = host_path.read_text(encoding="utf-8")
     host = replace_once(
         host,
-        "import com.music.bitchord.data.lyrics.LyricLine\n",
-        "import com.music.bitchord.data.lyrics.LyricAlignment\n"
-        "import com.music.bitchord.data.lyrics.LyricLine\n",
-        "duet alignment type import",
-    )
-    host = replace_once(
-        host,
-        "/** The settings the player reads, named and typed as the phone's AppSettings has them. */\n",
-        """/**
- * Physical alignment for ordinary lyrics. Duet lines retain the provider's
- * per-voice left/right layout regardless of this preference.
- */
-enum class LyricsTextAlignment { LEFT, CENTER, RIGHT }
-
-internal fun effectiveLyricsTextAlignment(
-    preferred: LyricsTextAlignment,
-    duet: Boolean,
-    lineAlignment: LyricAlignment,
-): LyricsTextAlignment = if (!duet) {
-    preferred
-} else if (lineAlignment == LyricAlignment.End) {
-    LyricsTextAlignment.RIGHT
-} else {
-    LyricsTextAlignment.LEFT
-}
-
-/** The settings the player reads, named and typed as the phone's AppSettings has them. */
-""",
-        "lyrics alignment type and duet-preserving policy",
-    )
-    host = replace_once(
-        host,
         "    val lyricsOffsetMs: StateFlow<Int>\n",
-        "    val lyricsOffsetMs: StateFlow<Int>\n"
-        "    val lyricsTextAlignment: StateFlow<LyricsTextAlignment>\n",
-        "    player lyrics alignment setting",
-    )
-    host = replace_once(
-        host,
-        "    val lyricsTextAlignment: StateFlow<LyricsTextAlignment>\n",
-        "    val lyricsTextAlignment: StateFlow<LyricsTextAlignment>\n"
-        "    val twoMinuteMilestone: StateFlow<Boolean>\n",
-        "player lyrics alignment setting",
-    )
-    host = replace_once(
-        host,
-        "    fun setLyricsOffsetMs(value: Int)\n",
-        "    fun setLyricsOffsetMs(value: Int)\n"
-        "    fun setLyricsTextAlignment(value: LyricsTextAlignment)\n",
-        "player lyrics alignment setter",
+        "    val lyricsOffsetMs: StateFlow<Int>\n    val twoMinuteMilestone: StateFlow<Boolean>\n",
+        "listening milestone setting",
     )
     host_path.write_text(host, encoding="utf-8")
 
@@ -710,32 +862,17 @@ internal fun effectiveLyricsTextAlignment(
     android_host = android_host_path.read_text(encoding="utf-8")
     android_host = replace_once(
         android_host,
-        "        override val lyricsOffsetMs get() = AppSettings.lyricsOffsetMs\n",
-        "        override val lyricsOffsetMs get() = AppSettings.lyricsOffsetMs\n"
-        "        override val lyricsTextAlignment get() = AppSettings.lyricsTextAlignment\n",
-        "connect Android lyric alignment preference to the shared player",
-    )
-    android_host = replace_once(
-        android_host,
-        "        override val lyricsTextAlignment get() = AppSettings.lyricsTextAlignment\n",
-        "        override val lyricsTextAlignment get() = AppSettings.lyricsTextAlignment\n"
-        "        override val twoMinuteMilestone get() = ListeningRecorder.twoMinuteMilestone\n",
-        "connect listening milestone to the shared player",
-    )
-    android_host = replace_once(
-        android_host,
-        "        override fun setLyricsOffsetMs(value: Int) = AppSettings.setLyricsOffsetMs(value)\n",
-        "        override fun setLyricsOffsetMs(value: Int) = AppSettings.setLyricsOffsetMs(value)\n"
-        "        override fun setLyricsTextAlignment(value: LyricsTextAlignment) =\n"
-        "            AppSettings.setLyricsTextAlignment(value)\n",
-        "persist alignment changes from shared lyrics controls",
-    )
-    android_host = replace_once(
-        android_host,
         "import com.music.bitchord.data.settings.AppSettings\n",
         "import com.music.bitchord.data.settings.AppSettings\n"
         "import com.music.bitchord.data.stats.ListeningRecorder\n",
         "listening milestone source import",
+    )
+    android_host = replace_once(
+        android_host,
+        "        override val lyricsOffsetMs get() = AppSettings.lyricsOffsetMs\n",
+        "        override val lyricsOffsetMs get() = AppSettings.lyricsOffsetMs\n"
+        "        override val twoMinuteMilestone get() = ListeningRecorder.twoMinuteMilestone\n",
+        "connect listening milestone to the shared player",
     )
     android_host_path.write_text(android_host, encoding="utf-8")
 
@@ -743,53 +880,33 @@ internal fun effectiveLyricsTextAlignment(
     lyrics = lyrics_path.read_text(encoding="utf-8")
     lyrics = replace_once(
         lyrics,
-        "import androidx.compose.material3.Text\n",
-        "import androidx.compose.material3.Text\n"
-        "import androidx.compose.material3.TextButton\n",
-        "lyrics alignment controls",
+        "import androidx.compose.animation.AnimatedContent\n",
+        "import androidx.compose.animation.AnimatedContent\n"
+        "import androidx.compose.animation.AnimatedVisibility\n",
+        "animated listening milestone",
     )
     lyrics = replace_once(
         lyrics,
         "import androidx.compose.foundation.layout.fillMaxWidth\n",
         "import androidx.compose.foundation.layout.fillMaxSize\n"
         "import androidx.compose.foundation.layout.fillMaxWidth\n",
-        "fill lyric panel overlay bounds",
+        "fill shared lyric panel overlay bounds",
     )
     lyrics = replace_once(
         lyrics,
-        "import androidx.compose.animation.AnimatedContent\n",
-        "import androidx.compose.animation.AnimatedContent\n"
-        "import androidx.compose.animation.AnimatedVisibility\n",
-        "animated two-minute listening indicator",
+        "private fun alignsRight(text: String, alignEnd: Boolean, laneLocked: Boolean): Boolean =",
+        "internal fun alignsRight(text: String, alignEnd: Boolean, laneLocked: Boolean): Boolean =",
+        "test automatic script and duet alignment",
     )
     lyrics = replace_once(
         lyrics,
-        "    val duet = remember(lines) { lines.any { it.alignment == LyricAlignment.End } }\n",
-        "    val duet = remember(lines) { lines.any { it.alignment == LyricAlignment.End } }\n"
-        "    val preferredAlignment by PlayerSettings.lyricsTextAlignment.collectAsStateWithLifecycle()\n"
+        "    val lyricsBlur by PlayerSettings.lyricsBlur.collectAsStateWithLifecycle()\n"
+        "    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()\n",
+        "    val lyricsBlur by PlayerSettings.lyricsBlur.collectAsStateWithLifecycle()\n"
+        "    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()\n"
         "    val twoMinuteMilestone by PlayerSettings.twoMinuteMilestone.collectAsStateWithLifecycle()\n",
-        "observe lyrics alignment without changing duet detection",
+        "observe milestone without changing automatic lyric alignment",
     )
-    lyrics = replace_once(
-        lyrics,
-        "@OptIn(ExperimentalFoundationApi::class)\n@Composable\ninternal fun LyricsPanel(\n",
-        """private fun LyricsTextAlignment.toTextAlign(): TextAlign = when (this) {
-    LyricsTextAlignment.LEFT -> TextAlign.Left
-    LyricsTextAlignment.CENTER -> TextAlign.Center
-    LyricsTextAlignment.RIGHT -> TextAlign.Right
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-internal fun LyricsPanel(
-""",
-        "physical left center right lyric text alignment",
-    )
-    text_style = "textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,"
-    aligned_style = """textAlign = effectiveLyricsTextAlignment(
-                            preferredAlignment, duet, line.alignment,
-                        ).toTextAlign(),"""
-    lyrics = replace_exact(lyrics, text_style, aligned_style, 2, "align synced and plain lyrics")
     lyrics = replace_once(
         lyrics,
         "    LazyColumn(\n        state = listState,\n        modifier = modifier\n",
@@ -797,81 +914,50 @@ internal fun LyricsPanel(
         "    LazyColumn(\n"
         "        state = listState,\n"
         "        modifier = Modifier.fillMaxSize()\n",
-        "overlay alignment controls without changing lyric-list gestures",
+        "use one shared lyric-list layout on player and lock screen",
     )
     lyrics = replace_once(
         lyrics,
         "    }\n}\n\n/**\n * One voice of a row in [LyricsPanel]",
         """    }
-        if (controlsOpen) {
-            Row(
+        AnimatedVisibility(
+            visible = twoMinuteMilestone,
+            enter = if (reduceAnimation) {
+                fadeIn(snap())
+            } else {
+                fadeIn(tween(180)) + slideInVertically(tween(180)) { it / 2 }
+            },
+            exit = if (reduceAnimation) {
+                fadeOut(snap())
+            } else {
+                fadeOut(tween(140)) + slideOutVertically(tween(140)) { it / 2 }
+            },
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+        ) {
+            Text(
+                text = stringResource(Res.string.listening_milestone_two_minutes),
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White,
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 8.dp)
                     .clip(RoundedCornerShape(20.dp))
-                    .background(Color.Black.copy(alpha = 0.38f)),
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                LyricsTextAlignment.entries.forEach { alignment ->
-                    TextButton(
-                        onClick = { PlayerSettings.setLyricsTextAlignment(alignment) },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                    ) {
-                        Text(
-                            text = stringResource(
-                                when (alignment) {
-                                    LyricsTextAlignment.LEFT -> Res.string.lyrics_alignment_left
-                                    LyricsTextAlignment.CENTER -> Res.string.lyrics_alignment_center
-                                    LyricsTextAlignment.RIGHT -> Res.string.lyrics_alignment_right
-                                },
-                            ),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (preferredAlignment == alignment) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                Color.White.copy(alpha = 0.82f)
-                            },
-                        )
-                    }
-                }
-            }
+                    .background(Color.Black.copy(alpha = 0.48f))
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            )
         }
-            AnimatedVisibility(
-                visible = twoMinuteMilestone,
-                enter = fadeIn() + slideInVertically { it / 2 },
-                exit = fadeOut() + slideOutVertically { it / 2 },
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
-            ) {
-                Text(
-                    text = stringResource(Res.string.listening_milestone_two_minutes),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Color.Black.copy(alpha = 0.48f))
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                )
-            }
     }
 }
 
 /**
  * One voice of a row in [LyricsPanel]""",
-        "show alignment choices in app and lock-screen lyrics",
+        "show milestone without a manual alignment picker",
     )
     lyrics_path.write_text(lyrics, encoding="utf-8")
 
     resources = root / "sharedUi/src/commonMain/composeResources"
     append_compose_strings(resources / "values/strings.xml", [
-        ("lyrics_alignment_left", "Left"),
-        ("lyrics_alignment_center", "Center"),
-        ("lyrics_alignment_right", "Right"),
         ("listening_milestone_two_minutes", "2 minutes listened"),
     ])
     append_compose_strings(resources / "values-id/strings.xml", [
-        ("lyrics_alignment_left", "Kiri"),
-        ("lyrics_alignment_center", "Tengah"),
-        ("lyrics_alignment_right", "Kanan"),
         ("listening_milestone_two_minutes", "Sudah mendengarkan 2 menit"),
     ])
 
@@ -1003,6 +1089,7 @@ def patch_manual_update_check(root: Path) -> None:
             val release = candidate.release
             val url = release["html_url"]?.jsonPrimitive?.contentOrNull
             if (url == null) {
+                _available.value = null
                 _checkState.value = CheckState.UNAVAILABLE
                 return@withContext
             }
@@ -2657,6 +2744,7 @@ def main() -> int:
         raise SystemExit(f"usage: {sys.argv[0]} <prepared BitChord checkout>")
     root = Path(sys.argv[1]).resolve()
     patch_float_output(root)
+    patch_audio_route_precision_truth(root)
     patch_output_status_accuracy(root)
     patch_manual_update_check(root)
     patch_install_state_ui(root)

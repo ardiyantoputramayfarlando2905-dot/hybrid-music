@@ -89,6 +89,54 @@ def main() -> int:
     )
     source = replace_once(
         source,
+        "    internal fun verifyDownload(expectedSize: Long?, expectedSha256: String?, file: File): String? {\n",
+        """    internal fun isValidSha256(value: String?): Boolean =
+        value?.matches(Regex("^[0-9a-fA-F]{64}$")) == true
+
+    internal fun isSecureAssetUrl(value: String?): Boolean {
+        val uri = value?.let { runCatching { java.net.URI(it) }.getOrNull() } ?: return false
+        return uri.scheme.equals("https", ignoreCase = true) &&
+            !uri.host.isNullOrBlank() && uri.userInfo == null
+    }
+
+    internal fun verifyDownload(expectedSize: Long?, expectedSha256: String?, file: File): String? {
+""",
+        "strict checksum and HTTPS asset validators",
+    )
+    source = replace_once(
+        source,
+        """        if (expectedSha256.isNullOrBlank()) {
+            return "Release asset does not publish a SHA-256 checksum"
+        }
+""",
+        """        if (!isValidSha256(expectedSha256)) {
+            return "Release asset does not publish a valid SHA-256 checksum"
+        }
+        if (!file.isFile || file.length() <= 0L) return "Downloaded APK is empty"
+""",
+        "reject missing or malformed SHA-256 values and empty APKs",
+    )
+    source = replace_once(
+        source,
+        """                val digest = asset["digest"]?.jsonPrimitive?.contentOrNull
+                    ?.removePrefix("sha256:")
+                    ?.takeIf { it.length == 64 }
+                val size = asset["size"]?.jsonPrimitive?.contentOrNull?.toLongOrNull()
+                UpdateAsset(name, url, digest, size)
+""",
+        """                val digest = asset["digest"]?.jsonPrimitive?.contentOrNull
+                    ?.removePrefix("sha256:")
+                    ?.takeIf(::isValidSha256)
+                val size = asset["size"]?.jsonPrimitive?.contentOrNull?.toLongOrNull()
+                if (digest == null || size == null || size <= 0L || !isSecureAssetUrl(url)) {
+                    return@mapNotNull null
+                }
+                UpdateAsset(name, url, digest, size)
+""",
+        "only offer downloadable APK assets with valid SHA-256, size and HTTPS",
+    )
+    source = replace_once(
+        source,
         """     * Checks a finished download against the size and SHA-256 GitHub published
      * for the asset. Returns what is wrong with it, or null if it is fine (or
      * the release published nothing to check against).
@@ -286,7 +334,13 @@ class HybridMusicInstallReceiver : BroadcastReceiver() {
                     )
                 } else {
                     AppUpdateChecker.onInstallStatus(status, null)
-                    context.startActivity(confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    val launched = runCatching {
+                        context.startActivity(confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }.isSuccess
+                    if (!launched) AppUpdateChecker.onInstallStatus(
+                        PackageInstaller.STATUS_FAILURE,
+                        "Android install confirmation could not be opened",
+                    )
                 }
             }
             PackageInstaller.STATUS_SUCCESS -> {
@@ -374,7 +428,64 @@ class HybridMusicInstallReceiver : BroadcastReceiver() {
     }
 """
         test_source = test_source[:closing] + test + test_source[closing:]
+    if "assetDigestAndUrlValidationFailClosed" not in test_source:
+        closing = test_source.rfind("\n}")
+        if closing < 0:
+            raise SystemExit("AppUpdateDownloadTest: class closing brace not found")
+        tests = """
+    @Test
+    fun assetDigestAndUrlValidationFailClosed() {
+        assertTrue(AppUpdateChecker.isValidSha256(sha256(payload)))
+        assertFalse(AppUpdateChecker.isValidSha256("g".repeat(64)))
+        assertFalse(AppUpdateChecker.isValidSha256("a".repeat(63)))
+        assertTrue(AppUpdateChecker.isSecureAssetUrl("https://github.com/example/app.apk"))
+        assertFalse(AppUpdateChecker.isSecureAssetUrl("http://github.com/example/app.apk"))
+        assertFalse(AppUpdateChecker.isSecureAssetUrl("https:///missing-host.apk"))
+        assertFalse(AppUpdateChecker.isSecureAssetUrl("https://user@example.com/app.apk"))
+    }
+"""
+        test_source = test_source[:closing] + tests + test_source[closing:]
     test_file.write_text(test_source, encoding="utf-8")
+
+    selection_test_file = root / "app/src/test/java/com/music/bitchord/UpdateAssetSelectionTest.kt"
+    selection_test_source = selection_test_file.read_text(encoding="utf-8")
+    selection_test_source = replace_once(
+        selection_test_source,
+        '''    private fun apk(name: String) =
+        """{"name":"$name","browser_download_url":"https://x/$name","state":"uploaded"}"""
+''',
+        '''    private fun apk(name: String) =
+        """{"name":"$name","browser_download_url":"https://x/$name","state":"uploaded","digest":"sha256:${"a".repeat(64)}","size":100}"""
+''',
+        "release asset selection fixtures must include valid GitHub integrity metadata",
+    )
+    selection_test_source = replace_once(
+        selection_test_source,
+        '''    @Test
+    fun `TV skips a newer release that has no TV APK`() {
+''',
+        '''    @Test
+    fun `assets without a valid SHA-256 are not selectable`() {
+        val incomplete = Json.parseToJsonElement(
+            """{"assets":[{"name":"BitChordTV-v1.11.apk","browser_download_url":"https://x/tv.apk","state":"uploaded","size":100}]}"""
+        ).jsonObject
+        assertNull(AppUpdateChecker.selectUpdateApk(incomplete, emptyList(), "BitChordTV-"))
+    }
+
+    @Test
+    fun `assets without HTTPS URLs are not selectable`() {
+        val insecure = Json.parseToJsonElement(
+            """{"assets":[{"name":"BitChordTV-v1.11.apk","browser_download_url":"http://x/tv.apk","state":"uploaded","digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size":100}]}"""
+        ).jsonObject
+        assertNull(AppUpdateChecker.selectUpdateApk(insecure, emptyList(), "BitChordTV-"))
+    }
+
+    @Test
+    fun `TV skips a newer release that has no TV APK`() {
+''',
+        "cover secure asset filtering in update selection tests",
+    )
+    selection_test_file.write_text(selection_test_source, encoding="utf-8")
 
     feature_patcher = Path(__file__).with_name("apply_hybrid_music_features.py")
     if not feature_patcher.is_file():

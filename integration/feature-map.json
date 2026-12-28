@@ -187,16 +187,16 @@
     {
       "id": "hybrid-float32-shared-audio",
       "owner": "hybrid",
-      "status": "integrated",
+      "status": "partial",
       "implementation": "scripts/apply_hybrid_music_features.py",
-      "reason": "Float32 is requested on compatible shared speaker routes instead of being capped at PCM16; actual encoding/sample rate come from the configured AudioTrack, track/route changes clear stale measurements, and fallback is reported only when PCM16 was actually configured."
+      "reason": "The standard Media3 route now attempts Float32 for explicit high-precision requests when the active route policy permits it, and retains the Vivo V23e V2116 speaker safeguard. Only the configured AudioTrack callback confirms the track encoding; CI and physical speaker/Bluetooth/wired-route validation are pending."
     },
     {
       "id": "hybrid-pcm24-output",
       "owner": "hybrid",
-      "status": "integrated",
+      "status": "partial",
       "implementation": "scripts/apply_hybrid_music_features.py",
-      "reason": "Adds an explicit 24-bit PCM output preference alongside 16-bit and 32-bit float, using packed 24-bit only when direct profiles or the active route advertise support; unsupported routes continue through the measured PCM16 fallback."
+      "reason": "The ordinary Media3 sink is limited to Float32 or PCM16; packed PCM24 and integer PCM32 are available only through the separate exclusive USB path when the attached DAC descriptors and transport can open that exact format. The app no longer treats static PCM24 advertisement or a guessed mixer rate as proof of active output; CI and physical DAC testing are pending."
     },
     {
       "id": "hybrid-vivo-v23e-audio-compatibility",
@@ -243,23 +243,23 @@
     {
       "id": "hybrid-lyrics-position-and-duet-alignment",
       "owner": "hybrid",
-      "status": "integrated",
+      "status": "partial",
       "implementation": "scripts/apply_hybrid_music_features.py",
-      "reason": "Persists left, center and right alignment choices surfaced by the shared player and lock-screen lyric panel. Provider-marked duet voices retain automatic left/right lanes regardless of the manual preference."
+      "reason": "The manual Left/Center/Right selector and persisted alignment preference are removed. The shared main-player and lock-screen lyrics panel follows script direction automatically; duet voices retain provider-assigned lanes. Source patch updated; build and visual regression validation are pending."
     },
     {
       "id": "hybrid-two-minute-listening-milestone",
       "owner": "hybrid",
-      "status": "integrated",
+      "status": "partial",
       "implementation": "scripts/apply_hybrid_music_features.py",
-      "reason": "Shows an animated two-minute listening milestone in the shared player and lock-screen lyrics panel based on accumulated audible playback time. It preserves the existing play-count threshold and remains active across pauses for the same track."
+      "reason": "The two-minute milestone remains based on accumulated audible playback time and is displayed in the shared lyrics panel. Its animation respects reduced-motion settings; CI and visual regression validation are pending."
     },
     {
       "id": "hybrid-lock-screen-styles",
       "owner": "hybrid",
       "status": "integrated",
       "implementation": "scripts/apply_hybrid_music_features.py",
-      "reason": "Adds Cinema, Vinyl, Poster, Minimal and Giant presets plus a Custom mode composed from clock and artwork settings; the lock-screen lyrics use the shared animated lyric panel with a refined side gutter."
+      "reason": "Adds Cinema, Vinyl, Poster, Minimal and Giant presets plus a Custom mode composed from clock and artwork settings. Lock-screen lyrics reuse the same automatic, animated lyrics panel as the main player."
     },
     {
       "id": "hybrid-equalizer-basic-pro",
