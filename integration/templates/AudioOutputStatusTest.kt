@@ -2,6 +2,7 @@ package com.music.bitchord.playback
 
 import android.media.AudioFormat
 import com.music.bitchord.data.settings.OutputPcmMode
+import com.music.bitchord.playback.audio.FallbackReason
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
