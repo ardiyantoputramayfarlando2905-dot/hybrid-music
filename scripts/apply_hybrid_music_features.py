@@ -950,6 +950,10 @@ def patch_two_minute_listening_milestone(root: Path) -> None:
         "    private const val PLAY_FLOOR_MS = 30_000L\n\n"
         "    /** Past four minutes, half a track is more listening than anyone disputes. */\n"
         "    private const val PLAY_CEILING_MS = 4 * 60 * 1000L\n\n",
+        "    /** Under half a minute is not a listen, however it ended. */\n"
+        "    private const val PLAY_FLOOR_MS = 30_000L\n\n"
+        "    /** Past four minutes, half a track is more listening than anyone disputes. */\n"
+        "    private const val PLAY_CEILING_MS = 4 * 60 * 1000L\n\n"
         "    private const val TWO_MINUTE_MILESTONE_MS = 2 * 60 * 1000L\n\n"
         "    internal fun hasReachedTwoMinuteMilestone(playedMs: Long): Boolean =\n"
         "        playedMs >= TWO_MINUTE_MILESTONE_MS\n",
