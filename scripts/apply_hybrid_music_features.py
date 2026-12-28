@@ -459,15 +459,14 @@ def patch_audio_route_precision_truth(root: Path) -> None:
     )
     policy = replace_once(
         policy,
-        """ * Some OEM speaker paths accept the AudioTrack and then convert it to PCM16 in
- * AudioFlinger; on affected Samsung FLAC decoders that combination can also
- * produce timestamp discontinuities and severely distorted output. Only an
- * explicitly selected external route that advertises PCM float is allowed.
+        """ * The shared speaker route is probed for Float32 when requested, while external
+ * routes use their active format capabilities. The actual AudioTrack configure
+ * result remains authoritative and drives any fallback.
 """,
-        """ * The active AudioTrack configuration, not a static output profile, confirms
- * the shared sink format. The V2116 phone route keeps its PCM16 safety cap.
- * Authoritative high-bit-depth Bluetooth codec telemetry may request Float32
- * upstream; ordinary external routes must advertise Float32 support.
+        """ * The active AudioTrack configuration confirms the shared output format.
+ * The V2116 phone route retains its PCM16 safety cap. Authoritative high-bit-depth
+ * Bluetooth codec telemetry may request Float32 upstream; ordinary external
+ * routes require an advertised Float32 profile.
 """,
         "document route-specific Float32 negotiation and measurement",
     )
