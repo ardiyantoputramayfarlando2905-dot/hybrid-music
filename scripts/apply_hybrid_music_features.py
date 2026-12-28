@@ -16,6 +16,13 @@ def replace_once(source: str, before: str, after: str, label: str) -> str:
     return source.replace(before, after, 1)
 
 
+def replace_exact(source: str, before: str, after: str, expected: int, label: str) -> str:
+    count = source.count(before)
+    if count != expected:
+        raise SystemExit(f"{label}: expected {expected} exact source anchors, found {count}")
+    return source.replace(before, after)
+
+
 def replace_region(source: str, start: str, end: str, replacement: str, label: str) -> str:
     if source.count(start) != 1 or source.count(end) != 1:
         raise SystemExit(f"{label}: expected unique region anchors")
@@ -430,6 +437,9 @@ def patch_float_output(root: Path) -> None:
 def patch_output_status_accuracy(root: Path) -> None:
     status_path = root / "app/src/main/java/com/music/bitchord/playback/AudioOutputStatus.kt"
     status = status_path.read_text(encoding="utf-8")
+    if status.count("floatFallback") != 8:
+        raise SystemExit("output precision status: expected eight floatFallback references")
+    status = status.replace("floatFallback", "precisionFallback")
     status = replace_once(
         status,
         """        val baseSnapshot = current.value.copy(
@@ -450,11 +460,11 @@ def patch_output_status_accuracy(root: Path) -> None:
     )
     status = replace_once(
         status,
-        """            floatFallback = fallback,
+        """            precisionFallback = fallback,
             fallbackReason = reason,
             fallbackDetail = detail,
 """,
-        """            floatFallback = if (routeChanged || fallback) fallback else previous.floatFallback,
+        """            precisionFallback = if (routeChanged || fallback) fallback else previous.precisionFallback,
             fallbackReason = if (routeChanged || fallback) reason else previous.fallbackReason,
             fallbackDetail = if (routeChanged || fallback) detail else previous.fallbackDetail,
 """,
@@ -470,51 +480,73 @@ def patch_output_status_accuracy(root: Path) -> None:
             decoderOutputEncoding = null,
             actualEncoding = null,
             actualSampleRateHz = null,
-            floatFallback = false,
+            precisionFallback = false,
             outputExact = false,
 """,
         "clear measured output on track changes",
     )
     status = replace_once(
         status,
-        """        val baseSnapshot = current.value.copy(
+        """        val isFloat = encoding == AudioFormat.ENCODING_PCM_FLOAT
+        val baseSnapshot = current.value.copy(
             actualEncoding = encoding,
             actualSampleRateHz = sampleRateHz,
             bufferSize = bufferSize ?: current.value.bufferSize,
-            floatFallback = current.value.requestedPcmMode == OutputPcmMode.FLOAT_32 && !isFloat,
+            precisionFallback = current.value.requestedPcmMode == OutputPcmMode.FLOAT_32 && !isFloat,
         )
 """,
         """        val previous = current.value
-        val floatFallback = previous.requestedPcmMode == OutputPcmMode.FLOAT_32 &&
-            encoding == AudioFormat.ENCODING_PCM_16BIT
+        val isFloat = encoding == AudioFormat.ENCODING_PCM_FLOAT
+        val precisionFallback = when (previous.requestedPcmMode) {
+            OutputPcmMode.FLOAT_32 -> !isFloat
+            OutputPcmMode.PCM_24 -> encoding == AudioFormat.ENCODING_PCM_16BIT
+            OutputPcmMode.PCM_16 -> false
+        }
         val baseSnapshot = previous.copy(
             actualEncoding = encoding,
             actualSampleRateHz = sampleRateHz,
             bufferSize = bufferSize ?: previous.bufferSize,
-            floatFallback = floatFallback,
-            fallbackReason = if (floatFallback) FallbackReason.ROUTE_LIMITATION else previous.fallbackReason,
-            fallbackDetail = if (floatFallback) {
-                "Active AudioTrack is PCM16 although Float32 was requested"
-            } else if (previous.requestedPcmMode == OutputPcmMode.FLOAT_32 && isFloat) {
-                null
+            precisionFallback = precisionFallback,
+            fallbackReason = if (precisionFallback) FallbackReason.ROUTE_LIMITATION else FallbackReason.NONE,
+            fallbackDetail = if (precisionFallback) {
+                "Active AudioTrack is ${encodingLabelForEncoding(encoding)} although ${previous.requestedPcmMode.label} was requested"
             } else {
-                previous.fallbackDetail
+                null
             },
         )
 """,
-        "report actual PCM16 fallback only for a configured 16-bit AudioTrack",
+        "report precision fallback only after the actual AudioTrack format is known",
     )
     status = replace_once(
         status,
-        """        null -> if (snapshot.floatFallback) "16-bit fallback" else snapshot.requestedPcmMode.label
+        """    fun encodingLabel(snapshot: Snapshot): String = when (snapshot.actualEncoding) {
 """,
-        """        null -> if (snapshot.floatFallback) "16-bit fallback" else when (snapshot.requestedPcmMode) {
+        """    private fun encodingLabelForEncoding(encoding: Int): String = when (encoding) {
+        AudioFormat.ENCODING_PCM_FLOAT -> "32-bit float"
+        AudioFormat.ENCODING_PCM_24BIT_PACKED -> "24-bit PCM"
+        AudioFormat.ENCODING_PCM_16BIT -> "16-bit PCM"
+        else -> "PCM ($encoding)"
+    }
+
+    fun encodingLabel(snapshot: Snapshot): String = when (snapshot.actualEncoding) {
+""",
+        "actual encoding label for fallback details",
+    )
+    status = replace_once(
+        status,
+        """        null -> if (snapshot.precisionFallback) "16-bit fallback" else snapshot.requestedPcmMode.label
+""",
+        """        AudioFormat.ENCODING_PCM_24BIT_PACKED ->
+            if (snapshot.precisionFallback) "24-bit PCM fallback" else "24-bit PCM"
+        AudioFormat.ENCODING_PCM_FLOAT ->
+            if (snapshot.precisionFallback) "32-bit float fallback" else "32-bit float"
+        null -> if (snapshot.precisionFallback) "Output fallback" else when (snapshot.requestedPcmMode) {
             OutputPcmMode.FLOAT_32 -> "32-bit float requested; actual output not confirmed"
             OutputPcmMode.PCM_24 -> "24-bit PCM requested; actual output not confirmed"
             OutputPcmMode.PCM_16 -> "16-bit PCM requested; actual output not confirmed"
         }
 """,
-        "avoid claiming an unmeasured output encoding",
+        "report lower precision without mislabeling a successful sink as failure",
     )
     status_path.write_text(status, encoding="utf-8")
 
@@ -548,6 +580,387 @@ def append_strings(path: Path, entries: list[tuple[str, str]]) -> None:
     xml = xml[:app_name.end()] + "\n" + block + xml[app_name.end():]
     ET.fromstring(xml)
     path.write_text(xml, encoding="utf-8")
+
+
+def append_compose_strings(path: Path, entries: list[tuple[str, str]]) -> None:
+    xml = path.read_text(encoding="utf-8")
+    missing = [
+        (key, value)
+        for key, value in entries
+        if not re.search(rf'<string name="{re.escape(key)}"(?:\s|>)', xml)
+    ]
+    if not missing:
+        return
+    if xml.count("</resources>") != 1:
+        raise SystemExit(f"{path}: expected one resources closing tag")
+    block = "\n".join(f'    <string name="{key}">{value}</string>' for key, value in missing)
+    updated = xml.replace("</resources>", block + "\n</resources>", 1)
+    ET.fromstring(updated)
+    path.write_text(updated, encoding="utf-8")
+
+
+def patch_lyrics_alignment(root: Path) -> None:
+    settings_path = root / "app/src/main/java/com/music/bitchord/data/settings/AppSettings.kt"
+    settings = settings_path.read_text(encoding="utf-8")
+    settings = replace_once(
+        settings,
+        "import com.music.bitchord.ui.player.AutoMixArtworkPreferences\n",
+        "import com.music.bitchord.ui.player.AutoMixArtworkPreferences\n"
+        "import com.music.bitchord.ui.player.LyricsTextAlignment\n",
+        "lyrics alignment settings import",
+    )
+    settings = replace_once(
+        settings,
+        "    val outputPcmMode = MutableStateFlow(OutputPcmMode.PCM_16)\n",
+        "    val outputPcmMode = MutableStateFlow(OutputPcmMode.PCM_16)\n"
+        "    val lyricsTextAlignment = MutableStateFlow(LyricsTextAlignment.LEFT)\n",
+        "lyrics alignment preference state",
+    )
+    settings = replace_once(
+        settings,
+        "        lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)\n"
+        "            .coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)\n",
+        "        lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)\n"
+        "            .coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)\n"
+        "        lyricsTextAlignment.value = runCatching {\n"
+        "            LyricsTextAlignment.valueOf(\n"
+        "                prefs.getString(KEY_LYRICS_TEXT_ALIGNMENT, LyricsTextAlignment.LEFT.name)\n"
+        "                    ?: LyricsTextAlignment.LEFT.name,\n"
+        "            )\n"
+        "        }.getOrDefault(LyricsTextAlignment.LEFT)\n",
+        "restore valid lyrics alignment with legacy-safe default",
+    )
+    settings = replace_once(
+        settings,
+        "    fun setLyricsOffsetMs(value: Int) {\n",
+        "    fun setLyricsTextAlignment(value: LyricsTextAlignment) {\n"
+        "        lyricsTextAlignment.value = value\n"
+        "        prefs.edit().putString(KEY_LYRICS_TEXT_ALIGNMENT, value.name).apply()\n"
+        "    }\n\n"
+        "    fun setLyricsOffsetMs(value: Int) {\n",
+        "persist lyrics alignment preference",
+    )
+    settings = replace_once(
+        settings,
+        '    private const val KEY_LYRICS_OFFSET_MS = "lyrics_offset_ms"\n',
+        '    private const val KEY_LYRICS_OFFSET_MS = "lyrics_offset_ms"\n'
+        '    private const val KEY_LYRICS_TEXT_ALIGNMENT = "lyrics_text_alignment"\n',
+        "lyrics alignment preference key",
+    )
+    settings_path.write_text(settings, encoding="utf-8")
+
+    host_path = root / "sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/PlayerHost.kt"
+    host = host_path.read_text(encoding="utf-8")
+    host = replace_once(
+        host,
+        "import com.music.bitchord.data.lyrics.LyricLine\n",
+        "import com.music.bitchord.data.lyrics.LyricAlignment\n"
+        "import com.music.bitchord.data.lyrics.LyricLine\n",
+        "duet alignment type import",
+    )
+    host = replace_once(
+        host,
+        "/** The settings the player reads, named and typed as the phone's AppSettings has them. */\n",
+        """/**
+ * Physical alignment for ordinary lyrics. Duet lines retain the provider's
+ * per-voice left/right layout regardless of this preference.
+ */
+enum class LyricsTextAlignment { LEFT, CENTER, RIGHT }
+
+internal fun effectiveLyricsTextAlignment(
+    preferred: LyricsTextAlignment,
+    duet: Boolean,
+    lineAlignment: LyricAlignment,
+): LyricsTextAlignment = if (!duet) {
+    preferred
+} else if (lineAlignment == LyricAlignment.End) {
+    LyricsTextAlignment.RIGHT
+} else {
+    LyricsTextAlignment.LEFT
+}
+
+/** The settings the player reads, named and typed as the phone's AppSettings has them. */
+""",
+        "lyrics alignment type and duet-preserving policy",
+    )
+    host = replace_once(
+        host,
+        "    val lyricsOffsetMs: StateFlow<Int>\n",
+        "    val lyricsOffsetMs: StateFlow<Int>\n"
+        "    val lyricsTextAlignment: StateFlow<LyricsTextAlignment>\n",
+        "    player lyrics alignment setting",
+    )
+    host = replace_once(
+        host,
+        "    val lyricsTextAlignment: StateFlow<LyricsTextAlignment>\n",
+        "    val lyricsTextAlignment: StateFlow<LyricsTextAlignment>\n"
+        "    val twoMinuteMilestone: StateFlow<Boolean>\n",
+        "player lyrics alignment setting",
+    )
+    host = replace_once(
+        host,
+        "    fun setLyricsOffsetMs(value: Int)\n",
+        "    fun setLyricsOffsetMs(value: Int)\n"
+        "    fun setLyricsTextAlignment(value: LyricsTextAlignment)\n",
+        "player lyrics alignment setter",
+    )
+    host_path.write_text(host, encoding="utf-8")
+
+    android_host_path = root / "app/src/main/java/com/music/bitchord/ui/player/AndroidPlayerHost.kt"
+    android_host = android_host_path.read_text(encoding="utf-8")
+    android_host = replace_once(
+        android_host,
+        "        override val lyricsOffsetMs get() = AppSettings.lyricsOffsetMs\n",
+        "        override val lyricsOffsetMs get() = AppSettings.lyricsOffsetMs\n"
+        "        override val lyricsTextAlignment get() = AppSettings.lyricsTextAlignment\n",
+        "connect Android lyric alignment preference to the shared player",
+    )
+    android_host = replace_once(
+        android_host,
+        "        override val lyricsTextAlignment get() = AppSettings.lyricsTextAlignment\n",
+        "        override val lyricsTextAlignment get() = AppSettings.lyricsTextAlignment\n"
+        "        override val twoMinuteMilestone get() = ListeningRecorder.twoMinuteMilestone\n",
+        "connect listening milestone to the shared player",
+    )
+    android_host = replace_once(
+        android_host,
+        "        override fun setLyricsOffsetMs(value: Int) = AppSettings.setLyricsOffsetMs(value)\n",
+        "        override fun setLyricsOffsetMs(value: Int) = AppSettings.setLyricsOffsetMs(value)\n"
+        "        override fun setLyricsTextAlignment(value: LyricsTextAlignment) =\n"
+        "            AppSettings.setLyricsTextAlignment(value)\n",
+        "persist alignment changes from shared lyrics controls",
+    )
+    android_host = replace_once(
+        android_host,
+        "import com.music.bitchord.data.settings.AppSettings\n",
+        "import com.music.bitchord.data.settings.AppSettings\n"
+        "import com.music.bitchord.data.stats.ListeningRecorder\n",
+        "listening milestone source import",
+    )
+    android_host_path.write_text(android_host, encoding="utf-8")
+
+    lyrics_path = root / "sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/PlayerLyrics.kt"
+    lyrics = lyrics_path.read_text(encoding="utf-8")
+    lyrics = replace_once(
+        lyrics,
+        "import androidx.compose.material3.Text\n",
+        "import androidx.compose.material3.Text\n"
+        "import androidx.compose.material3.TextButton\n",
+        "lyrics alignment controls",
+    )
+    lyrics = replace_once(
+        lyrics,
+        "import androidx.compose.foundation.layout.fillMaxWidth\n",
+        "import androidx.compose.foundation.layout.fillMaxSize\n"
+        "import androidx.compose.foundation.layout.fillMaxWidth\n",
+        "fill lyric panel overlay bounds",
+    )
+    lyrics = replace_once(
+        lyrics,
+        "import androidx.compose.animation.AnimatedContent\n",
+        "import androidx.compose.animation.AnimatedContent\n"
+        "import androidx.compose.animation.AnimatedVisibility\n",
+        "animated two-minute listening indicator",
+    )
+    lyrics = replace_once(
+        lyrics,
+        "    val duet = remember(lines) { lines.any { it.alignment == LyricAlignment.End } }\n",
+        "    val duet = remember(lines) { lines.any { it.alignment == LyricAlignment.End } }\n"
+        "    val preferredAlignment by PlayerSettings.lyricsTextAlignment.collectAsStateWithLifecycle()\n"
+        "    val twoMinuteMilestone by PlayerSettings.twoMinuteMilestone.collectAsStateWithLifecycle()\n",
+        "observe lyrics alignment without changing duet detection",
+    )
+    lyrics = replace_once(
+        lyrics,
+        "@OptIn(ExperimentalFoundationApi::class)\n@Composable\ninternal fun LyricsPanel(\n",
+        """private fun LyricsTextAlignment.toTextAlign(): TextAlign = when (this) {
+    LyricsTextAlignment.LEFT -> TextAlign.Left
+    LyricsTextAlignment.CENTER -> TextAlign.Center
+    LyricsTextAlignment.RIGHT -> TextAlign.Right
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun LyricsPanel(
+""",
+        "physical left center right lyric text alignment",
+    )
+    text_style = "textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,"
+    aligned_style = """textAlign = effectiveLyricsTextAlignment(
+                            preferredAlignment, duet, line.alignment,
+                        ).toTextAlign(),"""
+    lyrics = replace_exact(lyrics, text_style, aligned_style, 2, "align synced and plain lyrics")
+    lyrics = replace_once(
+        lyrics,
+        "    LazyColumn(\n        state = listState,\n        modifier = modifier\n",
+        "    Box(modifier) {\n"
+        "    LazyColumn(\n"
+        "        state = listState,\n"
+        "        modifier = Modifier.fillMaxSize()\n",
+        "overlay alignment controls without changing lyric-list gestures",
+    )
+    lyrics = replace_once(
+        lyrics,
+        "    }\n}\n\n/**\n * One voice of a row in [LyricsPanel]",
+        """    }
+        if (controlsOpen) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 8.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color.Black.copy(alpha = 0.38f)),
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                LyricsTextAlignment.entries.forEach { alignment ->
+                    TextButton(
+                        onClick = { PlayerSettings.setLyricsTextAlignment(alignment) },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = stringResource(
+                                when (alignment) {
+                                    LyricsTextAlignment.LEFT -> Res.string.lyrics_alignment_left
+                                    LyricsTextAlignment.CENTER -> Res.string.lyrics_alignment_center
+                                    LyricsTextAlignment.RIGHT -> Res.string.lyrics_alignment_right
+                                },
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (preferredAlignment == alignment) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                Color.White.copy(alpha = 0.82f)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+            AnimatedVisibility(
+                visible = twoMinuteMilestone,
+                enter = fadeIn() + slideInVertically { it / 2 },
+                exit = fadeOut() + slideOutVertically { it / 2 },
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.listening_milestone_two_minutes),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color.Black.copy(alpha = 0.48f))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+    }
+}
+
+/**
+ * One voice of a row in [LyricsPanel]""",
+        "show alignment choices in app and lock-screen lyrics",
+    )
+    lyrics_path.write_text(lyrics, encoding="utf-8")
+
+    resources = root / "sharedUi/src/commonMain/composeResources"
+    append_compose_strings(resources / "values/strings.xml", [
+        ("lyrics_alignment_left", "Left"),
+        ("lyrics_alignment_center", "Center"),
+        ("lyrics_alignment_right", "Right"),
+        ("listening_milestone_two_minutes", "2 minutes listened"),
+    ])
+    append_compose_strings(resources / "values-id/strings.xml", [
+        ("lyrics_alignment_left", "Kiri"),
+        ("lyrics_alignment_center", "Tengah"),
+        ("lyrics_alignment_right", "Kanan"),
+        ("listening_milestone_two_minutes", "Sudah mendengarkan 2 menit"),
+    ])
+
+    test_template = Path(__file__).resolve().parents[1] / "integration/templates/LyricsTextAlignmentTest.kt"
+    test_target = root / "sharedUi/src/jvmTest/kotlin/com/music/bitchord/ui/player/LyricsTextAlignmentTest.kt"
+    test_target.parent.mkdir(parents=True, exist_ok=True)
+    test_target.write_text(test_template.read_text(encoding="utf-8"), encoding="utf-8")
+
+
+def patch_two_minute_listening_milestone(root: Path) -> None:
+    recorder_path = root / "app/src/main/java/com/music/bitchord/data/stats/ListeningRecorder.kt"
+    recorder = recorder_path.read_text(encoding="utf-8")
+    recorder = replace_once(
+        recorder,
+        "import kotlinx.coroutines.launch\n",
+        "import kotlinx.coroutines.launch\n"
+        "import kotlinx.coroutines.flow.MutableStateFlow\n",
+        "two-minute listening milestone state",
+    )
+    recorder = replace_once(
+        recorder,
+        "import kotlinx.coroutines.flow.MutableStateFlow\n",
+        "import kotlinx.coroutines.flow.MutableStateFlow\n"
+        "import kotlinx.coroutines.flow.asStateFlow\n",
+        "expose milestone as read-only state",
+    )
+    recorder = replace_once(
+        recorder,
+        "object ListeningRecorder {\n\n",
+        "object ListeningRecorder {\n\n"
+        "    /** True after the current track has accumulated two minutes of audible playback. */\n"
+        "    private val _twoMinuteMilestone = MutableStateFlow(false)\n"
+        "    val twoMinuteMilestone = _twoMinuteMilestone.asStateFlow()\n\n",
+        "publish the playback milestone state",
+    )
+    recorder = replace_once(
+        recorder,
+        "    private var playedThisTrack: Long = 0L\n",
+        "    private var playedThisTrack: Long = 0L\n"
+        "    private var milestoneTrackId: String? = null\n"
+        "    private var milestonePlayedMs: Long = 0L\n",
+        "track milestone time independently of play-count accounting",
+    )
+    recorder = replace_once(
+        recorder,
+        "        val now = System.currentTimeMillis()\n"
+        "        if (song.videoId != currentId) {\n",
+        "        val now = System.currentTimeMillis()\n"
+        "        if (song.videoId != milestoneTrackId) {\n"
+        "            milestoneTrackId = song.videoId\n"
+        "            milestonePlayedMs = 0L\n"
+        "            _twoMinuteMilestone.value = false\n"
+        "        }\n"
+        "        if (song.videoId != currentId) {\n",
+        "reset the milestone only when playback moves to another track",
+    )
+    recorder = replace_once(
+        recorder,
+        "            playCounted = false\n"
+        "            return\n",
+        "            playCounted = false\n"
+        "            return\n",
+        "keep play-count re-anchoring separate from milestone state",
+    )
+    recorder = replace_once(
+        recorder,
+        "        playedThisTrack += step\n\n",
+        "        playedThisTrack += step\n"
+        "        milestonePlayedMs += step\n"
+        "        if (hasReachedTwoMinuteMilestone(milestonePlayedMs)) _twoMinuteMilestone.value = true\n\n",
+        "activate milestone from audible playback time",
+    )
+    recorder = replace_once(
+        recorder,
+        "    /** Under half a minute is not a listen, however it ended. */\n"
+        "    private const val PLAY_FLOOR_MS = 30_000L\n\n"
+        "    /** Past four minutes, half a track is more listening than anyone disputes. */\n"
+        "    private const val PLAY_CEILING_MS = 4 * 60 * 1000L\n\n",
+        "    private const val TWO_MINUTE_MILESTONE_MS = 2 * 60 * 1000L\n\n"
+        "    internal fun hasReachedTwoMinuteMilestone(playedMs: Long): Boolean =\n"
+        "        playedMs >= TWO_MINUTE_MILESTONE_MS\n",
+        "two-minute milestone predicate without changing play-count rules",
+    )
+    recorder_path.write_text(recorder, encoding="utf-8")
+
+    test_template = Path(__file__).resolve().parents[1] / "integration/templates/ListeningRecorderMilestoneTest.kt"
+    test_target = root / "app/src/test/java/com/music/bitchord/data/stats/ListeningRecorderMilestoneTest.kt"
+    test_target.parent.mkdir(parents=True, exist_ok=True)
+    test_target.write_text(test_template.read_text(encoding="utf-8"), encoding="utf-8")
 
 
 def patch_manual_update_check(root: Path) -> None:
@@ -698,6 +1111,78 @@ def patch_manual_update_check(root: Path) -> None:
             append_strings(strings, localized)
         else:
             append_strings(strings, entries)
+
+
+def patch_install_state_ui(root: Path) -> None:
+    dialog_path = root / "app/src/main/java/com/music/bitchord/ui/components/UpdateAvailableDialog.kt"
+    dialog = dialog_path.read_text(encoding="utf-8")
+    dialog = replace_once(
+        dialog,
+        """                        is AppUpdateChecker.DownloadState.Ready ->
+                            stringResource(R.string.update_ready_body, version)
+                        is AppUpdateChecker.DownloadState.Failed ->
+""",
+        """                        is AppUpdateChecker.DownloadState.Ready ->
+                            stringResource(R.string.update_ready_body, version)
+                        is AppUpdateChecker.DownloadState.Installing ->
+                            stringResource(R.string.update_installing_body, version)
+                        is AppUpdateChecker.DownloadState.Installed ->
+                            stringResource(R.string.update_installed_body, version)
+                        is AppUpdateChecker.DownloadState.Failed ->
+""",
+        "show installing and installed update status",
+    )
+    dialog = replace_once(
+        dialog,
+        """                is AppUpdateChecker.DownloadState.Failed -> {
+                    AlertAction(label = stringResource(R.string.try_again), emphasised = true, onClick = onDownload)
+                    AlertRule()
+                    AlertAction(label = stringResource(R.string.open_releases_page), emphasised = false, onClick = onOpenReleasePage)
+                }
+                else -> {
+                    AlertAction(label = stringResource(R.string.download_now), emphasised = true, onClick = onDownload)
+                    AlertRule()
+                    AlertAction(label = stringResource(R.string.remind_me_later), emphasised = false, onClick = onDismiss)
+                }
+            }
+""",
+        """                is AppUpdateChecker.DownloadState.Failed -> {
+                    AlertAction(label = stringResource(R.string.try_again), emphasised = true, onClick = onDownload)
+                    AlertRule()
+                    AlertAction(label = stringResource(R.string.open_releases_page), emphasised = false, onClick = onOpenReleasePage)
+                }
+                is AppUpdateChecker.DownloadState.Installing -> {
+                    AlertAction(label = stringResource(R.string.update_installing), emphasised = true, onClick = onDismiss)
+                }
+                is AppUpdateChecker.DownloadState.Installed -> {
+                    AlertAction(label = stringResource(R.string.done), emphasised = true, onClick = onDismiss)
+                }
+                else -> {
+                    AlertAction(label = stringResource(R.string.download_now), emphasised = true, onClick = onDownload)
+                    AlertRule()
+                    AlertAction(label = stringResource(R.string.remind_me_later), emphasised = false, onClick = onDismiss)
+                }
+            }
+""",
+        "render installer progress and completion actions",
+    )
+    dialog_path.write_text(dialog, encoding="utf-8")
+
+    entries = [
+        ("update_installing_body", "Android is installing version %1$s. Confirm the system prompt if it appears."),
+        ("update_installed_body", "Version %1$s was installed successfully."),
+        ("update_installing", "Installing…"),
+    ]
+    id_entries = [
+        ("update_installing_body", "Android sedang memasang versi %1$s. Konfirmasikan jika dialog sistem muncul."),
+        ("update_installed_body", "Versi %1$s berhasil dipasang."),
+        ("update_installing", "Memasang…"),
+    ]
+    resources = root / "app/src/main/res"
+    for locale_dir in [resources / "values", resources / "values-id", *sorted(resources.glob("values-*"))]:
+        strings = locale_dir / "strings.xml"
+        if strings.is_file():
+            append_strings(strings, id_entries if locale_dir.name == "values-id" else entries)
 
 
 def patch_custom_appearance(root: Path) -> None:
@@ -2138,11 +2623,14 @@ def main() -> int:
     patch_float_output(root)
     patch_output_status_accuracy(root)
     patch_manual_update_check(root)
+    patch_install_state_ui(root)
     patch_custom_appearance(root)
     patch_hybrid_volume(root)
     patch_routines(root)
     patch_lock_screen_styles(root)
     patch_synced_lyrics_editor(root)
+    patch_lyrics_alignment(root)
+    patch_two_minute_listening_milestone(root)
     patch_equalizer_basic_pro(root)
     patch_search_navigation(root)
     update_channel_patcher = Path(__file__).with_name("apply_hybrid_music_update_channels.py")
@@ -2151,7 +2639,7 @@ def main() -> int:
     subprocess.run([sys.executable, str(update_channel_patcher), str(root)], check=True)
     print("PASS: Stable, Pre-release and Both update-channel selection is integrated.")
     print("PASS: Float32 is attempted on compatible shared and direct Android routes.")
-    print("PASS: PCM16 fallback is reported only when the configured audio sink cannot open Float32.")
+    print("PASS: fallback status follows the configured sink encoding for Float32 and PCM24 requests.")
     return 0
 
 
