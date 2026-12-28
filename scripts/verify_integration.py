@@ -218,6 +218,7 @@ def main() -> int:
         "patch_output_status_accuracy(root)",
         "patch_lyrics_alignment(root)",
         "patch_two_minute_listening_milestone(root)",
+        "handle final installer states in the TV updater dialog",
         "patch_manual_update_check(root)",
         "patch_custom_appearance(root)",
         "patch_hybrid_volume(root)",
