@@ -1172,6 +1172,38 @@ def patch_install_state_ui(root: Path) -> None:
     )
     dialog_path.write_text(dialog, encoding="utf-8")
 
+    tv_dialog_path = root / "tv/src/main/java/com/music/bitchord/ui/tv/dialogs/TvUpdateDialog.kt"
+    tv_dialog = tv_dialog_path.read_text(encoding="utf-8")
+    tv_dialog = replace_once(
+        tv_dialog,
+        """            is DownloadState.Failed -> {
+                TvDialogButton(
+                    text = "Try Again",
+""",
+        """            is DownloadState.Installing -> {
+                TvDialogButton(
+                    text = "Installing…",
+                    onClick = onDismiss,
+                    initialFocus = true,
+                )
+            }
+
+            is DownloadState.Installed -> {
+                TvDialogButton(
+                    text = "Installed successfully",
+                    onClick = onDismiss,
+                    initialFocus = true,
+                )
+            }
+
+            is DownloadState.Failed -> {
+                TvDialogButton(
+                    text = "Try Again",
+""",
+        "handle final installer states in the TV updater dialog",
+    )
+    tv_dialog_path.write_text(tv_dialog, encoding="utf-8")
+
     entries = [
         ("update_installing_body", "Android is installing version %1$s. Confirm the system prompt if it appears."),
         ("update_installed_body", "Version %1$s was installed successfully."),
