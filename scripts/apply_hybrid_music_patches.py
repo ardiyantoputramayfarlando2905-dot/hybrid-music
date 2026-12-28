@@ -447,6 +447,46 @@ class HybridMusicInstallReceiver : BroadcastReceiver() {
         test_source = test_source[:closing] + tests + test_source[closing:]
     test_file.write_text(test_source, encoding="utf-8")
 
+    selection_test_file = root / "app/src/test/java/com/music/bitchord/UpdateAssetSelectionTest.kt"
+    selection_test_source = selection_test_file.read_text(encoding="utf-8")
+    selection_test_source = replace_once(
+        selection_test_source,
+        '''    private fun apk(name: String) =
+        """{"name":"$name","browser_download_url":"https://x/$name","state":"uploaded"}"""
+''',
+        '''    private fun apk(name: String) =
+        """{"name":"$name","browser_download_url":"https://x/$name","state":"uploaded","digest":"sha256:${"a".repeat(64)}","size":100}"""
+''',
+        "release asset selection fixtures must include valid GitHub integrity metadata",
+    )
+    selection_test_source = replace_once(
+        selection_test_source,
+        """    @Test
+    fun `TV skips a newer release that has no TV APK`() {
+""",
+        """    @Test
+    fun `assets without a valid SHA-256 are not selectable`() {
+        val incomplete = Json.parseToJsonElement(
+            """ + '"""{"assets":[{"name":"BitChordTV-v1.11.apk","browser_download_url":"https://x/tv.apk","state":"uploaded","size":100}]}"""' + """,
+        ).jsonObject
+        assertNull(AppUpdateChecker.selectUpdateApk(incomplete, emptyList(), "BitChordTV-"))
+    }
+
+    @Test
+    fun `assets without HTTPS URLs are not selectable`() {
+        val insecure = Json.parseToJsonElement(
+            """ + '"""{"assets":[{"name":"BitChordTV-v1.11.apk","browser_download_url":"http://x/tv.apk","state":"uploaded","digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size":100}]}"""' + """,
+        ).jsonObject
+        assertNull(AppUpdateChecker.selectUpdateApk(insecure, emptyList(), "BitChordTV-"))
+    }
+
+    @Test
+    fun `TV skips a newer release that has no TV APK`() {
+""",
+        "cover secure asset filtering in update selection tests",
+    )
+    selection_test_file.write_text(selection_test_source, encoding="utf-8")
+
     feature_patcher = Path(__file__).with_name("apply_hybrid_music_features.py")
     if not feature_patcher.is_file():
         raise SystemExit(f"Hybrid Music feature patch is missing: {feature_patcher}")
