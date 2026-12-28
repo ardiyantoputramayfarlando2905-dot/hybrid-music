@@ -759,6 +759,7 @@ def patch_output_status_accuracy(root: Path) -> None:
         """    private fun encodingLabelForEncoding(encoding: Int): String = when (encoding) {
         AudioFormat.ENCODING_PCM_FLOAT -> "32-bit float"
         AudioFormat.ENCODING_PCM_24BIT_PACKED -> "24-bit PCM"
+        AudioFormat.ENCODING_PCM_32BIT -> "32-bit integer PCM"
         AudioFormat.ENCODING_PCM_16BIT -> "16-bit PCM"
         else -> "PCM ($encoding)"
     }
@@ -782,6 +783,18 @@ def patch_output_status_accuracy(root: Path) -> None:
         }
 """,
         "report lower precision without mislabeling a successful sink as failure",
+    )
+    status = replace_once(
+        status,
+        """        AudioFormat.ENCODING_PCM_24BIT_PACKED -> "24-bit PCM"
+        AudioFormat.ENCODING_PCM_32BIT -> "32-bit PCM"
+""",
+        """        AudioFormat.ENCODING_PCM_24BIT_PACKED ->
+            if (snapshot.precisionFallback) "24-bit PCM fallback" else "24-bit PCM"
+        AudioFormat.ENCODING_PCM_32BIT ->
+            if (snapshot.precisionFallback) "32-bit integer PCM fallback" else "32-bit integer PCM"
+""",
+        "show fallback when measured packed/integer precision is below the selected mode",
     )
     status_path.write_text(status, encoding="utf-8")
 
