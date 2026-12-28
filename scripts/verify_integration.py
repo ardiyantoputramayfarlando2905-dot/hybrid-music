@@ -206,6 +206,8 @@ def main() -> int:
         "HybridMusicInstallReceiver",
         "areSignerDigestsCompatible",
         "isNewerVersionCode",
+        "DownloadState.Installing",
+        "STATUS_PENDING_USER_ACTION",
         "STATUS_SUCCESS",
     ):
         require(token in updater_patch, f"Hybrid Music in-app updater patch is missing {token}")
@@ -214,6 +216,8 @@ def main() -> int:
     for token in (
         "patch_float_output(root)",
         "patch_output_status_accuracy(root)",
+        "patch_lyrics_alignment(root)",
+        "patch_two_minute_listening_milestone(root)",
         "patch_manual_update_check(root)",
         "patch_custom_appearance(root)",
         "patch_hybrid_volume(root)",
@@ -226,6 +230,11 @@ def main() -> int:
         "AppSettings.hybridVolume.collect",
         "AppSettings.setSeparateSearchTab",
         "PCM_24(\"24-bit PCM\")",
+        "effectiveLyricsTextAlignment",
+        "LyricsTextAlignment.entries",
+        "twoMinuteMilestone",
+        "hasReachedTwoMinuteMilestone",
+        "listening_milestone_two_minutes",
         "showHybridVolume = fromPlayer && !fromQueue",
         "searchTabPosition",
         "model: String = Build.MODEL.orEmpty()",
@@ -265,6 +274,8 @@ def main() -> int:
         "integration/templates/LyricReffNavigator.kt",
         "integration/templates/LyricReffNavigatorTest.kt",
         "integration/templates/AudioOutputStatusTest.kt",
+        "integration/templates/LyricsTextAlignmentTest.kt",
+        "integration/templates/ListeningRecorderMilestoneTest.kt",
         "integration/templates/SyncedLyricsEditorActivity.kt",
     ):
         require((ROOT / template).is_file(), f"Hybrid Music feature template is missing: {template}")

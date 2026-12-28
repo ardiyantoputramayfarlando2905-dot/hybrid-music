@@ -37,6 +37,10 @@ Hybrid Music's output selector offers 16-bit PCM, packed 24-bit PCM and 32-bit f
 
 When Search is kept as a bottom tab, its position can be adjusted among the navigation tabs without moving it to the top bar. Lock-screen lyrics reuse the shared synchronized lyric panel and highlight behavior, with a refined text gutter.
 
+The shared lyric panel offers saved left, center and right alignment choices in both the player and lock-screen lyrics; duet lyrics preserve their automatic left/right voice lanes. An animated two-minute listening milestone appears after 120 seconds of audible playback and remains on the same track through pauses, without changing the existing play-count rules.
+
+Music playback retains BitChord's existing addon, opt-in JioSaavn and YouTube Music source integrations and their quality negotiation. No additional unverified provider or duplicate resolver is introduced; availability and delivered quality remain subject to the upstream services and device/network conditions.
+
 ## Hybrid Music identity and community
 
 Hybrid Music is developed and maintained by **Putra Mayfarlando Ardiyanto**.
@@ -55,6 +59,8 @@ The in-app settings include **Tentang Hybrid Music**, with maintainer details an
 The in-app updater checks this repository's GitHub Releases feed. In Settings, choose **Stable**, **Pre-release**, or **Both**. The saved selection applies to both the automatic check at startup and the manual Check for updates action. **Both** scans both release types and offers the newest compatible version; when stable and pre-release entries have the same version, the stable release wins. The default is **Both** so neither release channel is excluded.
 
 APK downloads still require the published SHA-256 digest, matching package identity, a higher versionCode and a compatible installed signing certificate before Android's installer is opened.
+
+The updater reports Android's final PackageInstaller result instead of treating download completion as installation success. The existing app remains installed unless Android completes the replacement successfully; failed installs retain the downloaded APK and surface the installer failure.
 
 ## Build and release
 

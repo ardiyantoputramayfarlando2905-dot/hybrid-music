@@ -182,7 +182,7 @@
       "owner": "hybrid",
       "status": "partial",
       "implementation": "scripts/apply_hybrid_music_patches.py",
-      "reason": "The updater is redirected to the Hybrid Music Releases feed and verifies the asset digest, package identity, increasing versionCode and installed signing certificate before PackageInstaller. A status receiver removes the cached APK only after STATUS_SUCCESS. CI and real-device install verification are pending."
+      "reason": "The updater is redirected to the Hybrid Music Releases feed and verifies the asset digest, package identity, increasing versionCode and installed signing certificate before PackageInstaller. A status receiver reports the installer result and removes the cached APK only after STATUS_SUCCESS; failed or cancelled installs retain it. CI and real-device install verification are pending."
     },
     {
       "id": "hybrid-float32-shared-audio",
@@ -241,6 +241,20 @@
       "reason": "Edits and imports/exports LRC, inserts current playback timestamps, persists custom timed lyrics per track, and provides a Ke Reff action for marked or repeated sections."
     },
     {
+      "id": "hybrid-lyrics-position-and-duet-alignment",
+      "owner": "hybrid",
+      "status": "integrated",
+      "implementation": "scripts/apply_hybrid_music_features.py",
+      "reason": "Persists left, center and right alignment choices surfaced by the shared player and lock-screen lyric panel. Provider-marked duet voices retain automatic left/right lanes regardless of the manual preference."
+    },
+    {
+      "id": "hybrid-two-minute-listening-milestone",
+      "owner": "hybrid",
+      "status": "integrated",
+      "implementation": "scripts/apply_hybrid_music_features.py",
+      "reason": "Shows an animated two-minute listening milestone in the shared player and lock-screen lyrics panel based on accumulated audible playback time. It preserves the existing play-count threshold and remains active across pauses for the same track."
+    },
+    {
       "id": "hybrid-lock-screen-styles",
       "owner": "hybrid",
       "status": "integrated",
@@ -260,6 +274,12 @@
       "status": "integrated",
       "implementation": "scripts/apply_hybrid_music_features.py",
       "reason": "Lets users keep Search as a bottom tab, place it at any of the five bottom-navigation positions with a persistent slider, or combine it into a top-bar action while preserving tab destinations and search focus."
+    },
+    {
+      "id": "hybrid-existing-music-source-compatibility",
+      "owner": "bitchord",
+      "status": "retained",
+      "reason": "Preserves the upstream addon, opt-in JioSaavn and YouTube Music source resolver and its quality negotiation. No additional unverified source or duplicate resolver is introduced."
     },
     {
       "id": "hybrid-bottom-tab-swipe-and-motion",

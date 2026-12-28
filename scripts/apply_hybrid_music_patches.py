@@ -33,6 +33,49 @@ def main() -> int:
     )
     source = replace_once(
         source,
+        "        data class Ready(val file: File) : DownloadState\n        data class Failed(val message: String) : DownloadState\n",
+        "        data class Ready(val file: File) : DownloadState\n"
+        "        data object Installing : DownloadState\n"
+        "        data object Installed : DownloadState\n"
+        "        data class Failed(val message: String) : DownloadState\n",
+        "observable package installation states",
+    )
+    source = replace_once(
+        source,
+        "    private val _download = MutableStateFlow<DownloadState>(DownloadState.Idle)\n"
+        "    val download = _download.asStateFlow()\n",
+        "    private val _download = MutableStateFlow<DownloadState>(DownloadState.Idle)\n"
+        "    val download = _download.asStateFlow()\n\n"
+        "    internal fun onInstallStatus(status: Int, message: String?) {\n"
+        "        _download.value = when (status) {\n"
+        "            android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION -> DownloadState.Installing\n"
+        "            android.content.pm.PackageInstaller.STATUS_SUCCESS -> DownloadState.Installed\n"
+        "            else -> DownloadState.Failed(\n"
+        "                message?.takeIf { it.isNotBlank() }\n"
+        "                    ?: \"Android Package Installer failed (status $status)\",\n"
+        "            )\n"
+        "        }\n"
+        "    }\n",
+        "surface the final Android installer result",
+    )
+    source = replace_once(
+        source,
+        "if (downloadJob?.isActive == true || _download.value is DownloadState.Ready) return@withContext",
+        "if (downloadJob?.isActive == true || _download.value is DownloadState.Ready ||\n"
+        "            _download.value is DownloadState.Installing\n"
+        "        ) return@withContext",
+        "retain installer assets while PackageInstaller is active",
+    )
+    source = replace_once(
+        source,
+        "        if (downloadJob?.isActive == true) return\n",
+        "        if (downloadJob?.isActive == true || _download.value is DownloadState.Ready ||\n"
+        "            _download.value is DownloadState.Installing\n"
+        "        ) return\n",
+        "prevent duplicate download or install jobs",
+    )
+    source = replace_once(
+        source,
         """    internal fun verifyDownload(expectedSize: Long?, expectedSha256: String?, file: File): String? {
         if (expectedSize != null && file.length() != expectedSize) {
 """,
@@ -113,6 +156,7 @@ def main() -> int:
                 val statusPendingIntent = android.app.PendingIntent.getBroadcast(
                     context, sessionId, statusIntent, pendingFlags,
                 )
+                _download.value = DownloadState.Installing
                 session.commit(statusPendingIntent.intentSender)
             }
         } catch (error: Exception) {
@@ -230,19 +274,32 @@ import java.io.File
 /** Removes the update APK only after Android confirms installation success. */
 class HybridMusicInstallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
+        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+        when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 @Suppress("DEPRECATION")
                 val confirmation = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
-                confirmation?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let(context::startActivity)
+                if (confirmation == null) {
+                    AppUpdateChecker.onInstallStatus(
+                        PackageInstaller.STATUS_FAILURE,
+                        "Android requires installation confirmation but provided no confirmation screen",
+                    )
+                } else {
+                    AppUpdateChecker.onInstallStatus(status, null)
+                    context.startActivity(confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
             }
             PackageInstaller.STATUS_SUCCESS -> {
                 intent.getStringExtra(EXTRA_APK_PATH)?.let { File(it).delete() }
                 File(context.cacheDir, "updates").listFiles()
                     ?.filter { it.name.endsWith(".part") }?.forEach { it.delete() }
+                AppUpdateChecker.onInstallStatus(status, null)
             }
             else -> {
-                // Keep failed candidates available for diagnosis or an explicit retry.
+                AppUpdateChecker.onInstallStatus(
+                    status,
+                    intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE),
+                )
             }
         }
     }
@@ -292,6 +349,31 @@ class HybridMusicInstallReceiver : BroadcastReceiver() {
     }
 """
         test_source = test_source[:closing] + tests + test_source[closing:]
+    if "installerStatusesRemainObservable" not in test_source:
+        closing = test_source.rfind("\n}")
+        if closing < 0:
+            raise SystemExit("AppUpdateDownloadTest: class closing brace not found")
+        test = """
+    @Test
+    fun installerStatusesRemainObservable() {
+        AppUpdateChecker.onInstallStatus(
+            android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION,
+            null,
+        )
+        assertTrue(AppUpdateChecker.download.value is AppUpdateChecker.DownloadState.Installing)
+
+        AppUpdateChecker.onInstallStatus(
+            android.content.pm.PackageInstaller.STATUS_FAILURE,
+            "signature mismatch",
+        )
+        val failed = AppUpdateChecker.download.value as AppUpdateChecker.DownloadState.Failed
+        assertEquals("signature mismatch", failed.message)
+
+        AppUpdateChecker.onInstallStatus(android.content.pm.PackageInstaller.STATUS_SUCCESS, null)
+        assertTrue(AppUpdateChecker.download.value is AppUpdateChecker.DownloadState.Installed)
+    }
+"""
+        test_source = test_source[:closing] + test + test_source[closing:]
     test_file.write_text(test_source, encoding="utf-8")
 
     feature_patcher = Path(__file__).with_name("apply_hybrid_music_features.py")

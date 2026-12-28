@@ -48,6 +48,8 @@ Auvalys/Auralys is a design inspiration reference, not a source-code or asset de
 | Display mode selector | Hybrid Music | Integrated by preparation patch | Standard BitChord and optional BitChord Glass |
 | Hybrid in-app updates | Hybrid Music | Partial; CI and device verification pending | Uses this repository's GitHub Releases feed; verifies SHA-256, package identity, versionCode and installed signing certificate; PackageInstaller success removes the temporary APK. |
 | PCM output precision | Hybrid Music | Integrated by feature patch | Offers 16-bit PCM, packed 24-bit PCM and 32-bit float; uses active direct profiles/route capabilities and reports actual output and fallback |
+| Lyrics alignment and duet lanes | Hybrid Music | Integrated by feature patch | Persisted left/center/right choice appears in the shared player and lock-screen lyric panel; duet voices keep provider-defined automatic left/right lanes |
+| Two-minute listening milestone | Hybrid Music | Integrated by feature patch | Animated player and lock-screen badge activates after 120 seconds of audible playback, survives pauses on the same track, and does not change existing play-count rules |
 | Vivo V23e audio compatibility | Hybrid Music | Integrated by feature patch; device validation pending | Model V2116 avoids Float32 on the built-in phone route and falls back through advertised packed 24-bit to PCM16 |
 | Manual update check | Hybrid Music | Integrated by feature patch | Adds a check action in About without removing startup checking |
 | Update release channels | Hybrid Music | Integrated by update-channel patch | Saves Stable / Pre-release / Both; the same choice drives automatic and manual checks. Both considers both release types and selects the newest compatible version, preferring Stable on a version tie. |
@@ -58,11 +60,14 @@ Auvalys/Auralys is a design inspiration reference, not a source-code or asset de
 | Equalizer Basic/Pro | BitChord | Integrated by feature patch | Labels the existing tone-pad and seven-band modes; keeps the same DSP |
 | Search navigation placement | Hybrid Music | Integrated by feature patch | Search can remain in the bottom navigation and be positioned at any of its five slots; the existing combined top-bar option remains available |
 | Swipe tabs and smooth transitions | BitChord | Retained in primary base | Horizontal tab-bar dragging and spring transitions are already present, with reduced-motion support |
+| Music source resolver | BitChord | Retained in primary base | Keep addon, opt-in JioSaavn and YouTube Music integrations and existing quality negotiation; do not add a second resolver or unverified provider |
 | About Hybrid Music identity and links | Hybrid Music | Integrated by preparation patch | Upstream legal attribution remains intact |
 | Indonesian localization | Hybrid Music | Partial | Existing Indonesian resources are retained; known English fall-through strings and product references are patched and require full locale review |
 | Chord display, ambient mode, poster export, tempo/pitch controls | Auvalys-inspired | Future candidates | Require licensed data/assets and performance testing |
 
 The ledger distinguishes upstream source availability from a successful Hybrid Music port.
+
+The source audit found the existing addon, JioSaavn and YouTube Music integrations already use BitChord's source resolver and quality negotiation. This change preserves those paths and adds no new provider or dependency; provider quality and availability remain dependent on each upstream service and require device/network validation.
 
 ## Localization
 
