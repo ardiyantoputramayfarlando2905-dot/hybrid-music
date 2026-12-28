@@ -900,7 +900,9 @@ def patch_lyrics_alignment(root: Path) -> None:
     )
     lyrics = replace_once(
         lyrics,
+        "    val lyricsBlur by PlayerSettings.lyricsBlur.collectAsStateWithLifecycle()\n"
         "    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()\n",
+        "    val lyricsBlur by PlayerSettings.lyricsBlur.collectAsStateWithLifecycle()\n"
         "    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()\n"
         "    val twoMinuteMilestone by PlayerSettings.twoMinuteMilestone.collectAsStateWithLifecycle()\n",
         "observe milestone without changing automatic lyric alignment",
