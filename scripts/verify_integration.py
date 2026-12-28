@@ -202,6 +202,9 @@ def main() -> int:
     for token in (
         "ardiyantoputramayfarlando2905-dot/hybrid-music",
         "mandatory GitHub asset checksum verification",
+        "isValidSha256",
+        "isSecureAssetUrl",
+        "assetDigestAndUrlValidationFailClosed",
         "PackageInstaller.SessionParams",
         "HybridMusicInstallReceiver",
         "areSignerDigestsCompatible",
@@ -215,6 +218,7 @@ def main() -> int:
     feature_patch = (ROOT / "scripts/apply_hybrid_music_features.py").read_text(encoding="utf-8")
     for token in (
         "patch_float_output(root)",
+        "patch_audio_route_precision_truth(root)",
         "patch_output_status_accuracy(root)",
         "patch_lyrics_alignment(root)",
         "patch_two_minute_listening_milestone(root)",
@@ -231,8 +235,8 @@ def main() -> int:
         "AppSettings.hybridVolume.collect",
         "AppSettings.setSeparateSearchTab",
         "PCM_24(\"24-bit PCM\")",
-        "effectiveLyricsTextAlignment",
-        "LyricsTextAlignment.entries",
+        "internal fun alignsRight",
+        "automatic script and duet alignment",
         "twoMinuteMilestone",
         "hasReachedTwoMinuteMilestone",
         "listening_milestone_two_minutes",
@@ -249,6 +253,19 @@ def main() -> int:
         "content = content,\n    )\n}\n",
     ):
         require(token in feature_patch, f"Hybrid Music feature integration is missing {token}")
+    require(
+        "effectiveLyricsTextAlignment" not in feature_patch
+        and "LyricsTextAlignment.entries" not in feature_patch
+        and "lyricsTextAlignment" not in feature_patch,
+        "shared lyrics must not expose the removed manual alignment selector",
+    )
+    lyric_alignment_test = (ROOT / "integration/templates/LyricsTextAlignmentTest.kt").read_text(encoding="utf-8")
+    require(
+        "singleVoiceUsesItsScriptDirectionAutomatically" in lyric_alignment_test
+        and "duetVoicesKeepTheirProviderAssignedPhysicalLanes" in lyric_alignment_test,
+        "automatic lyric direction and duet lane regressions must be covered",
+    )
+
     channel_patch = (ROOT / "scripts/apply_hybrid_music_update_channels.py").read_text(encoding="utf-8")
     for token in (
         "HybridUpdateChannel",
