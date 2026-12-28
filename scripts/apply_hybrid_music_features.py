@@ -434,6 +434,224 @@ def patch_float_output(root: Path) -> None:
     test_path.write_text(negotiator_tests, encoding="utf-8")
 
 
+def patch_audio_route_precision_truth(root: Path) -> None:
+    """Negotiate only formats the selected sink can actually open."""
+    policy_path = root / "app/src/main/java/com/music/bitchord/playback/AudioOutputPolicy.kt"
+    policy = policy_path.read_text(encoding="utf-8")
+    policy = replace_region(
+        policy,
+        "        if (routeKind == AudioRouting.Kind.BLUETOOTH &&\n",
+        "    }\n\n    /** Samsung's vendor FLAC decoder",
+        """        // An authoritative high-bit-depth Bluetooth codec needs float PCM
+        // upstream even when AudioDeviceInfo omits the A2DP codec's wire format.
+        if (routeKind == AudioRouting.Kind.BLUETOOTH && (bluetoothCodecBitDepth ?: 0) > 16) {
+            return true
+        }
+        if (requestedMode == OutputPcmMode.PCM_16) return false
+        if (routeKind == AudioRouting.Kind.PHONE && isVivoV23e(deviceModel, deviceManufacturer)) {
+            return false
+        }
+        // The phone mixer is attempted only when higher precision was requested;
+        // the AudioTrack configure result remains the authority.
+        return routeKind == AudioRouting.Kind.PHONE || advertisesPcmFloat
+""",
+        "request higher-precision output on supported routes without overriding phone PCM16",
+    )
+    policy_path.write_text(policy, encoding="utf-8")
+
+    negotiator_path = root / "app/src/main/java/com/music/bitchord/playback/audio/OutputNegotiator.kt"
+    negotiator = negotiator_path.read_text(encoding="utf-8")
+    negotiator = replace_once(
+        negotiator,
+        "        val advertisesPcm24 = advertisedEncodings.contains(AudioFormat.ENCODING_PCM_24BIT_PACKED)\n",
+        "        val advertisesPcm24 = advertisedEncodings.contains(AudioFormat.ENCODING_PCM_24BIT_PACKED)\n"
+        "        val btCodecBitDepth = bluetoothTelemetry?.takeIf { it.isConnected && it.isAuthoritative }?.bitDepth\n",
+        "read authoritative Bluetooth codec precision before choosing a sink",
+    )
+    negotiator = replace_once(
+        negotiator,
+        "if (requestedMode == OutputPcmMode.FLOAT_32 && directSupport.supportsFloat && delegateSupportsFloat) {",
+        "if ((requestedMode != OutputPcmMode.PCM_16 ||\\n"
+        "                routeKind == AudioRouting.Kind.BLUETOOTH && (btCodecBitDepth ?: 0) > 16) &&\\n"
+        "            directSupport.supportsFloat && delegateSupportsFloat\\n"
+        "        ) {",
+        "allow verified direct Float32 when PCM24 or a high-bit Bluetooth codec is selected",
+    )
+    negotiator = replace_once(
+        negotiator,
+        "        // Priority 3C: Direct PCM16\n",
+        """        // Prefer a Float32 sink that can be opened over a direct PCM16
+        // fallback. Device profiles alone are not proof: delegateSupportsFloat
+        // comes from the active route policy and AudioTrack confirms the result.
+        val canUseFloat = AudioOutputPolicy.shouldUseFloatOutput(
+            requestedMode,
+            routeKind,
+            advertisesFloat,
+            bluetoothCodecBitDepth = btCodecBitDepth,
+        ) && delegateSupportsFloat
+        if (canUseFloat) {
+            return OutputDescriptor(
+                transport = TransportType.AUDIO_TRACK,
+                encoding = PcmEncoding.PCM_FLOAT,
+                sampleRateHz = sampleRateHz,
+                channelCount = channelCount,
+                isDirect = false,
+                systemMixerRateHz = knownSystemMixerRateHz,
+                fallbackReason = FallbackReason.NONE,
+                fallbackDetail = null,
+            )
+        }
+
+        // Priority 3C: Direct PCM16
+""",
+        "prefer shared Float32 over an available 16-bit direct fallback",
+    )
+    negotiator = replace_region(
+        negotiator,
+        "        // 3. External Route Advertised Capabilities (Normal AudioTrack with framework mixing)\n",
+        "        // Check 24-bit advertised:\n",
+        "        // Float32 was evaluated above, before the direct PCM16 fallback.\n\n",
+        "avoid selecting a lower-precision shared or direct fallback before Float32",
+    )
+    negotiator_path.write_text(negotiator, encoding="utf-8")
+
+    service_path = root / "app/src/main/java/com/music/bitchord/playback/PlaybackService.kt"
+    service = service_path.read_text(encoding="utf-8")
+    service = replace_once(
+        service,
+        """        if (routeKind == AudioRouting.Kind.PHONE) {
+            return PcmEncoding.PCM_16BIT
+        }
+
+""",
+        "",
+        "allow phone route policy to attempt Float32 when requested",
+    )
+    service = replace_once(
+        service,
+        "            systemMixerRateHz = if (routeKind == AudioRouting.Kind.USB) 48000 else null,\n",
+        "            systemMixerRateHz = null,\n",
+        "do not report an unmeasured USB mixer rate",
+    )
+    service = replace_once(
+        service,
+        "            knownSystemMixerRateHz = if (routeKind == AudioRouting.Kind.USB) 48000 else null,\n",
+        "            knownSystemMixerRateHz = null,\n",
+        "do not negotiate against an assumed USB mixer rate",
+    )
+    service_path.write_text(service, encoding="utf-8")
+
+    # The standard Media3 sink carries Float32 or PCM16. Packed PCM24 and
+    # integer PCM32 are reserved for the separate verified bit-perfect USB path.
+    tests_path = root / "app/src/test/java/com/music/bitchord/playback/AudioOutputPolicyTest.kt"
+    tests = tests_path.read_text(encoding="utf-8")
+    if "pcm24RequestUsesFloatWhenThePhoneMixerCanOpenIt" not in tests:
+        closing = tests.rfind("\n}")
+        if closing < 0:
+            raise SystemExit("AudioOutputPolicyTest: class closing brace not found")
+        additions = """
+    @Test
+    fun pcm24RequestUsesFloatWhenThePhoneMixerCanOpenIt() {
+        assertTrue(
+            AudioOutputPolicy.shouldUseFloatOutput(
+                OutputPcmMode.PCM_24,
+                routeKind = AudioRouting.Kind.PHONE,
+                advertisesPcmFloat = false,
+                deviceModel = "test-device",
+                deviceManufacturer = "test-vendor",
+            ),
+        )
+        assertFalse(
+            AudioOutputPolicy.shouldUseFloatOutput(
+                OutputPcmMode.PCM_24,
+                routeKind = AudioRouting.Kind.PHONE,
+                advertisesPcmFloat = true,
+                deviceModel = "V2116",
+                deviceManufacturer = "vivo",
+            ),
+        )
+    }
+
+    @Test
+    fun pcm24BluetoothRequestUsesAuthoritativeHighBitCodec() {
+        assertTrue(
+            AudioOutputPolicy.shouldUseFloatOutput(
+                OutputPcmMode.PCM_24,
+                routeKind = AudioRouting.Kind.BLUETOOTH,
+                advertisesPcmFloat = false,
+                bluetoothCodecBitDepth = 24,
+            ),
+        )
+        assertFalse(
+            AudioOutputPolicy.shouldUseFloatOutput(
+                OutputPcmMode.PCM_24,
+                routeKind = AudioRouting.Kind.BLUETOOTH,
+                advertisesPcmFloat = false,
+                bluetoothCodecBitDepth = 16,
+            ),
+        )
+    }
+"""
+        tests = tests[:closing] + additions + tests[closing:]
+    tests_path.write_text(tests, encoding="utf-8")
+
+    negotiator_tests_path = root / "app/src/test/java/com/music/bitchord/playback/audio/OutputNegotiatorTest.kt"
+    tests = negotiator_tests_path.read_text(encoding="utf-8")
+    if "phonePcm24RequestPrefersFloatOverAnAvailablePcm16DirectTrack" not in tests:
+        closing = tests.rfind("\n}")
+        if closing < 0:
+            raise SystemExit("OutputNegotiatorTest: class closing brace not found")
+        additions = """
+    @Test
+    fun phonePcm24RequestPrefersFloatOverAnAvailablePcm16DirectTrack() {
+        val directSupport = DirectAudioProbe.DirectSupport(
+            isDirectSupported = true,
+            isOffloadSupported = false,
+            supportsFloat = false,
+            supportsPcm24 = false,
+            supportsPcm16 = true,
+            description = "PCM16 direct only",
+        )
+        val result = OutputNegotiator.negotiate(
+            source = flac96kHz24BitSource,
+            decoderName = "c2.android.flac.decoder",
+            sampleRateHz = 96000,
+            channelCount = 2,
+            routeKind = AudioRouting.Kind.PHONE,
+            deviceName = "Built-in speaker",
+            advertisedEncodings = listOf(AudioFormat.ENCODING_PCM_16BIT),
+            advertisedSampleRates = listOf(48000),
+            requestedMode = OutputPcmMode.PCM_24,
+            directSupport = directSupport,
+            delegateSupportsFloat = true,
+            delegateSupportsPcm24 = false,
+        )
+        assertEquals(PcmEncoding.PCM_FLOAT, result.output.encoding)
+        assertFalse(result.output.isDirect)
+        assertEquals(FallbackReason.NONE, result.output.fallbackReason)
+    }
+
+    @Test
+    fun explicitPcm16OnPhoneDoesNotPromoteToFloat() {
+        val result = OutputNegotiator.negotiate(
+            source = flac96kHz24BitSource,
+            decoderName = "c2.android.flac.decoder",
+            sampleRateHz = 96000,
+            channelCount = 2,
+            routeKind = AudioRouting.Kind.PHONE,
+            deviceName = "Built-in speaker",
+            advertisedEncodings = listOf(AudioFormat.ENCODING_PCM_16BIT),
+            advertisedSampleRates = listOf(48000),
+            requestedMode = OutputPcmMode.PCM_16,
+            delegateSupportsFloat = true,
+        )
+        assertEquals(PcmEncoding.PCM_16BIT, result.output.encoding)
+    }
+"""
+        tests = tests[:closing] + additions + tests[closing:]
+    negotiator_tests_path.write_text(tests, encoding="utf-8")
+
+
 def patch_output_status_accuracy(root: Path) -> None:
     status_path = root / "app/src/main/java/com/music/bitchord/playback/AudioOutputStatus.kt"
     status = status_path.read_text(encoding="utf-8")
@@ -2494,6 +2712,7 @@ def main() -> int:
         raise SystemExit(f"usage: {sys.argv[0]} <prepared BitChord checkout>")
     root = Path(sys.argv[1]).resolve()
     patch_float_output(root)
+    patch_audio_route_precision_truth(root)
     patch_output_status_accuracy(root)
     patch_manual_update_check(root)
     patch_install_state_ui(root)
