@@ -470,11 +470,14 @@ def patch_audio_route_precision_truth(root: Path) -> None:
     )
     negotiator = replace_once(
         negotiator,
-        "if (requestedMode == OutputPcmMode.FLOAT_32 && directSupport.supportsFloat && delegateSupportsFloat) {",
-        "if ((requestedMode != OutputPcmMode.PCM_16 ||\\n"
-        "                routeKind == AudioRouting.Kind.BLUETOOTH && (btCodecBitDepth ?: 0) > 16) &&\\n"
-        "            directSupport.supportsFloat && delegateSupportsFloat\\n"
-        "        ) {",
+        """if (requestedMode == OutputPcmMode.FLOAT_32 && directSupport.supportsFloat && delegateSupportsFloat &&
+            !(routeKind == AudioRouting.Kind.PHONE && AudioOutputPolicy.isVivoV23e())
+        ) {""",
+        """if ((requestedMode != OutputPcmMode.PCM_16 ||
+            routeKind == AudioRouting.Kind.BLUETOOTH && (btCodecBitDepth ?: 0) > 16) &&
+            directSupport.supportsFloat && delegateSupportsFloat &&
+            !(routeKind == AudioRouting.Kind.PHONE && AudioOutputPolicy.isVivoV23e())
+        ) {""",
         "allow verified direct Float32 when PCM24 or a high-bit Bluetooth codec is selected",
     )
     negotiator = replace_once(
