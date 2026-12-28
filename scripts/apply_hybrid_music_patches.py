@@ -429,7 +429,7 @@ class HybridMusicInstallReceiver : BroadcastReceiver() {
 """
         test_source = test_source[:closing] + test + test_source[closing:]
     if "assetDigestAndUrlValidationFailClosed" not in test_source:
-        closing = test_source.rfind("\\n}")
+        closing = test_source.rfind("\n}")
         if closing < 0:
             raise SystemExit("AppUpdateDownloadTest: class closing brace not found")
         tests = """
