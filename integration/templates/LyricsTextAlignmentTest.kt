@@ -1,39 +1,21 @@
 package com.music.bitchord.ui.player
 
-import com.music.bitchord.data.lyrics.LyricAlignment
-import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LyricsTextAlignmentTest {
     @Test
-    fun selectedAlignmentAppliesToSingleVoiceSongs() {
-        assertEquals(
-            LyricsTextAlignment.CENTER,
-            effectiveLyricsTextAlignment(
-                LyricsTextAlignment.CENTER,
-                duet = false,
-                lineAlignment = LyricAlignment.Start,
-            ),
-        )
+    fun singleVoiceUsesItsScriptDirectionAutomatically() {
+        assertFalse(alignsRight("Hello from Hybrid Music", alignEnd = false, laneLocked = false))
+        assertTrue(alignsRight("مرحبا", alignEnd = false, laneLocked = false))
     }
 
     @Test
-    fun duetVoicesKeepTheirAutomaticOpposingSides() {
-        assertEquals(
-            LyricsTextAlignment.LEFT,
-            effectiveLyricsTextAlignment(
-                LyricsTextAlignment.CENTER,
-                duet = true,
-                lineAlignment = LyricAlignment.Start,
-            ),
-        )
-        assertEquals(
-            LyricsTextAlignment.RIGHT,
-            effectiveLyricsTextAlignment(
-                LyricsTextAlignment.LEFT,
-                duet = true,
-                lineAlignment = LyricAlignment.End,
-            ),
-        )
+    fun duetVoicesKeepTheirProviderAssignedPhysicalLanes() {
+        // A duet's lane wins over the script direction, so one voice cannot
+        // jump across the panel merely because its text uses a RTL script.
+        assertFalse(alignsRight("مرحبا", alignEnd = false, laneLocked = true))
+        assertTrue(alignsRight("Hello", alignEnd = true, laneLocked = true))
     }
 }
