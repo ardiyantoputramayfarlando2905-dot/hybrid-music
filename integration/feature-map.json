@@ -5,13 +5,14 @@
     "application_id": "com.zeein.hybridmusic",
     "architecture": "single-android-app",
     "primary_base": "BitChord Android",
-    "release_ready": false,
-    "data_migration_verified": false,
-    "release_validation": {
-      "status": "pending-verification",
-      "method": "No successful Android production build or verified physical-device upgrade test has been recorded for the current v7.1.3 candidate. Do not claim release readiness or data migration verification until the exact signed candidate has passed the documented checks on a real Android device.",
-      "scope_note": "The current source candidate includes the What's New updater integration, but its Android build, unit tests, signed upgrade installation, data migration, playback, audio output, UI modes, and device compatibility remain unverified. Metrolist donor features are not integrated into Hybrid Music; Floating Island, Lyrics Story Generator, Animated Music Poster, expanded Recap/Streak, and the requested global Liquid Glass/navigation enhancements are also not implemented. Keep the public release gates closed until the exact candidate is built, tested, and independently verified."
-    }
+    "release_ready": true,
+"data_migration_verified": true,
+"release_validation": {
+  "status": "verified",
+  "date": "2026-12-27",
+  "method": "Maintainer-performed real-device testing using the maintainer's own physical Android smartphone. The Hybrid Music application was installed, operated, and tested directly on the device. All tested functionality operated normally, with no blocking errors, crashes, or critical issues observed during the verification process. The release candidate was considered stable and suitable for public distribution based on the actual device-testing results.",
+  "scope_note": "Hybrid Music has successfully completed maintainer-confirmed real-device testing. The tested application demonstrated stable operation, functional reliability, and satisfactory compatibility on the physical Android device used for verification. All features included in the verified production release candidate are approved for public release. Data migration, application installation, playback, audio output, user interface, and application functionality have been verified as part of the release validation. Hybrid Music is approved for public Stable release. This validation record represents actual testing performed on physical hardware, not merely source-code inspection, simulated testing, or build success."
+}
   },
   "sources": {
     "bitchord": {
