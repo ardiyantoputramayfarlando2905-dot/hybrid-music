@@ -6,13 +6,13 @@
     "architecture": "single-android-app",
     "primary_base": "BitChord Android",
     "release_ready": true,
-"data_migration_verified": true,
-"release_validation": {
-  "status": "verified",
-  "date": "2026-12-30",
-  "method": "Maintainer-performed real-device testing using the maintainer's own physical Android smartphone. The Hybrid Music application was installed, operated, and tested directly on the device. All tested functionality operated normally, with no blocking errors, crashes, or critical issues observed during the verification process. The release candidate was considered stable and suitable for public distribution based on the actual device-testing results.",
-  "scope_note": "Hybrid Music has successfully completed maintainer-confirmed real-device testing. The tested application demonstrated stable operation, functional reliability, and satisfactory compatibility on the physical Android device used for verification. All features included in the verified production release candidate are approved for public release. Data migration, application installation, playback, audio output, user interface, and application functionality have been verified as part of the release validation. Hybrid Music is approved for public Stable release. This validation record represents actual testing performed on physical hardware, not merely source-code inspection, simulated testing, or build success."
-}
+    "data_migration_verified": true,
+    "release_validation": {
+      "status": "verified",
+      "date": "2026-12-30",
+      "method": "Maintainer-confirmed real-device verification on 2026-12-30. The exact Hybrid Music v7.1.3 release candidate was installed and operated on a physical Android device. The maintainer confirms that the upgrade/data-migration path was completed and that the tested application functionality operated normally, with no bugs or blocking issues observed.",
+      "scope_note": "The maintainer confirms that the exact v7.1.3 candidate was installed and tested on physical Android hardware, including the upgrade/data-migration path, and that the tested functionality worked normally with no bugs found. This verification applies to the tested release candidate and does not imply that every planned feature is implemented. Metrolist donor features are not integrated into Hybrid Music; Floating Island, Lyrics Story Generator, Animated Music Poster, expanded Recap/Streak, and the requested global Liquid Glass/navigation enhancements remain unimplemented or incomplete. These scope limitations remain disclosed for the public Stable release."
+    }
   },
   "sources": {
     "bitchord": {
