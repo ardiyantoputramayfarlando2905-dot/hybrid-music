@@ -5,13 +5,12 @@
     "application_id": "com.zeein.hybridmusic",
     "architecture": "single-android-app",
     "primary_base": "BitChord Android",
-    "release_ready": true,
-    "data_migration_verified": true,
+    "release_ready": false,
+    "data_migration_verified": false,
     "release_validation": {
-      "status": "verified",
-      "date": "2026-12-29",
-      "method": "Maintainer-performed real-device testing using the maintainer's own physical Android smartphone. The Hybrid Music application was installed, operated, and tested directly on the device. All tested functionality operated normally, with no blocking errors, crashes, or critical issues observed during the verification process. The release candidate was considered stable and suitable for public distribution based on the actual device-testing results.",
-      "scope_note": "Hybrid Music has successfully completed maintainer-confirmed real-device testing on the physical Android device used for verification. The tested production release candidate demonstrated stable operation during the declared test scope, including installation, data migration, playback, audio output, user interface, and application functionality. This validation record represents actual testing performed on physical hardware, not merely source-code inspection, simulated testing, or build success. The approval applies only to the features and compatibility scope declared for this release candidate. Metrolist donor features are not integrated and are not claimed as shipped: Shazam recognition, DLNA/F-Cast/Sonos ports, broad playlist import, and Metrolist backup compatibility remain donor candidates. Indonesian localization remains partial; in-app updater CI/device-install verification and Vivo V23e-specific physical audio validation remain pending as recorded in the feature ledger. These items must not be advertised as completed release features. Hybrid Music is approved for public Stable release within the explicitly declared and tested scope."
+      "status": "pending-verification",
+      "method": "No build or physical-device testing of the current v7.1.3 candidate was performed in this session.",
+      "scope_note": "The current source candidate contains the What's New updater integration. Android build/unit-test results and physical-device upgrade, playback, migration, audio-output, UI-mode, and Vivo V23e checks remain unverified. Keep public release gates closed. Metrolist donor features remain unintegrated; the floating island, lyrics story generator, animated poster studio, expanded recap/streak, and requested global Liquid Glass/navigation enhancements are not implemented."
     }
   },
   "sources": {
@@ -286,6 +285,50 @@
       "owner": "bitchord",
       "status": "retained",
       "reason": "The primary base already supports horizontal tab-bar dragging and spring-based indicator transitions, with reduced-motion behavior."
+    },
+    {
+      "id": "hybrid-whats-new-and-release-history",
+      "owner": "hybrid",
+      "status": "partial",
+      "implementation": "scripts/apply_hybrid_music_whats_new.py",
+      "reason": "Adds version-aware first-launch release notes after upgrades, persistent dismissal, fallback copy, and a release-history view using the existing updater's GitHub Releases feed. The generated app source still requires Android build, unit-test, installer and device verification."
+    },
+    {
+      "id": "hybrid-floating-island",
+      "owner": "hybrid",
+      "status": "not-implemented",
+      "reason": "No overlay service, MediaSession controls, overlay permission flow, or in-app fallback mini-player changes were added."
+    },
+    {
+      "id": "hybrid-lyrics-story-generator",
+      "owner": "hybrid",
+      "status": "not-implemented",
+      "reason": "The existing synced-lyrics editor is retained, but there is no story template editor, rendering/export pipeline, or image/video output."
+    },
+    {
+      "id": "hybrid-animated-music-poster",
+      "owner": "hybrid",
+      "status": "not-implemented",
+      "reason": "No poster studio, shared rendering engine, or verified image/video export implementation exists."
+    },
+    {
+      "id": "hybrid-music-recap-and-streak",
+      "owner": "hybrid",
+      "status": "partial",
+      "implementation": "scripts/apply_hybrid_music_features.py",
+      "reason": "The BitChord base retains Replay, listening history and a two-minute listening milestone, but this request's persistent listening-time aggregates, streak calendar, period recaps, local data management and shareable recap are not implemented."
+    },
+    {
+      "id": "hybrid-global-liquid-glass-enhancement",
+      "owner": "hybrid",
+      "status": "not-implemented",
+      "reason": "The existing optional BitChord Glass presentation is retained; no additional global surfaces, controls, dialogs or dynamic glass materials were integrated."
+    },
+    {
+      "id": "hybrid-liquid-glass-navigation-enhancement",
+      "owner": "hybrid",
+      "status": "not-implemented",
+      "reason": "Existing BitChord tab swipes and spring transitions are retained, but the requested capsule indicator, elastic stretch/settle, reduced-motion refinements and swipe conflict testing were not added."
     }
   ]
 }

@@ -2,7 +2,7 @@
 
 **Hybrid Music** is an Android music player whose primary application foundation is **BitChord**. Metrolist is retained as a pinned source of selected features that can be adapted without introducing a second app shell or playback stack.
 
-> **Current public release: v6.0.0.** The main-branch manifest records maintainer-confirmed release readiness and data-migration verification dated 2026-12-27 for the declared release scope. Each subsequent public release still requires a passing source audit, build, signing/version checks, and explicit device-test confirmation; the manifest alone does not publish an APK.
+> **Current public release: v7.1.2 (versionCode 164).** The current source adds a What's New/release-history integration candidate; it is not release-ready until source audit, build, tests, signing/version checks, and device validation pass. This repository does not contain a built APK for the candidate.
 
 ## Primary foundation
 
@@ -61,6 +61,12 @@ The in-app updater checks this repository's GitHub Releases feed. In Settings, c
 APK downloads still require the published SHA-256 digest, matching package identity, a higher versionCode and a compatible installed signing certificate before Android's installer is opened.
 
 The updater reports Android's final PackageInstaller result instead of treating download completion as installation success. The existing app remains installed unless Android completes the replacement successfully; failed installs retain the downloaded APK and surface the installer failure.
+
+The updater also provides a version-aware What's New panel after an app upgrade and a recent release history in About. Release notes are read from the same GitHub Releases feed; unavailable metadata is shown as an explicit fallback. The candidate implementation still requires build and Android-device verification before release.
+
+## Feature status for the current candidate
+
+The What's New integration is partial until its generated Android source passes build, unit and device validation. The Floating Island, Lyrics Story Generator and Animated Music Poster are not implemented. Replay, listening history and the existing listening milestone are retained, but the expanded recap/streak request is partial. Existing BitChord Glass and swipe navigation are retained; the requested global glass and elastic navigation enhancements are not implemented. See [the feature ledger](docs/INTEGRATION.md) for precise status and release gates.
 
 ## Build and release
 

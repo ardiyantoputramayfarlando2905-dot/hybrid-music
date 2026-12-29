@@ -24,8 +24,8 @@ Hybrid Music is built from two GPL-3.0 Android music-player projects. **BitChord
 
 - Display name: **Hybrid Music**
 - Application ID: `com.zeein.hybridmusic`
-- Temporary migration baseline: `3.1.0`, versionCode `158` (CI-only)
-- Next public release target: `4.0.0`, versionCode `159` (subject to signing and data-migration gates)
+- Current public release: `7.1.2`, versionCode `164`
+- Next release candidate default: `7.1.3`, versionCode `165` (subject to signing, build, data-migration and device-test gates)
 - The Android namespace stays upstream-compatible; the application ID, launcher name, updater repository and release asset prefix are adapted by `scripts/prepare_bitchord_base.py`.
 - Release updates are checked from this repository: https://github.com/ardiyantoputramayfarlando2905-dot/hybrid-music
 
@@ -34,6 +34,7 @@ Hybrid Music is built from two GPL-3.0 Android music-player projects. **BitChord
 - Default: native BitChord layout and component hierarchy, rebranded as Hybrid Music.
 - Optional mode: BitChord Glass treatment, selectable in Settings → Appearance. Its rendering is gated by Android support; the standard BitChord presentation remains available as the low-overhead fallback.
 - Auvalys/Auralys is a visual inspiration reference only. No proprietary source code, artwork, or assets are copied.
+- The current source adds a partial What's New/release-history integration candidate. The requested Floating Island, Lyrics Story Generator, Animated Music Poster, expanded recap/streak, and new global glass/navigation effects remain unimplemented or partial as recorded in `integration/feature-map.json`.
 
 ## Licensing and source delivery
 

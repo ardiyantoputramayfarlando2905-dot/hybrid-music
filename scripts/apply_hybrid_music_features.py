@@ -2762,6 +2762,10 @@ def main() -> int:
         raise SystemExit(f"Hybrid Music update-channel patch is missing: {update_channel_patcher}")
     subprocess.run([sys.executable, str(update_channel_patcher), str(root)], check=True)
     print("PASS: Stable, Pre-release and Both update-channel selection is integrated.")
+    whats_new_patcher = Path(__file__).with_name("apply_hybrid_music_whats_new.py")
+    if not whats_new_patcher.is_file():
+        raise SystemExit(f"Hybrid Music What's New patch is missing: {whats_new_patcher}")
+    subprocess.run([sys.executable, str(whats_new_patcher), str(root)], check=True)
     print("PASS: Float32 is attempted on compatible shared and direct Android routes.")
     print("PASS: fallback status follows the configured sink encoding for Float32 and PCM24 requests.")
     return 0

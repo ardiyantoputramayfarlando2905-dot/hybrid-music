@@ -47,6 +47,7 @@ Auvalys/Auralys is a design inspiration reference, not a source-code or asset de
 | Additional Metrolist video/lyrics behavior | Metrolist | Scope review | Avoid duplicate resolver and presentation pipelines |
 | Display mode selector | Hybrid Music | Integrated by preparation patch | Standard BitChord and optional BitChord Glass |
 | Hybrid in-app updates | Hybrid Music | Partial; CI and device verification pending | Checks stable/pre-release release feeds, accepts only uploaded HTTPS APK assets with a valid 64-character SHA-256 and positive size, verifies the downloaded bytes, package ID, increasing versionCode and installed signing certificate, then reports PackageInstaller completion. The cached APK is removed only after confirmed success. |
+| What's New and release history | Hybrid Music | Partial; candidate build/device verification pending | Uses the existing updater's GitHub Releases feed. It shows the installed version's notes after an upgrade, records dismissal by version, provides a fallback when metadata is missing, and exposes recent release history in About. |
 | PCM output precision | Hybrid Music | Source patch revised; CI and physical-route verification pending | The standard Media3 sink negotiates Float32 or PCM16 only. The separate exclusive USB path can send packed PCM24 or integer PCM32 only when the connected DAC descriptors and transport confirm support. Active AudioTrack/bit-perfect status is the source of truth; static device profiles and assumed 48 kHz mixer rates are not treated as measured output. |
 | Automatic lyrics alignment and duet lanes | Hybrid Music | Source patch revised; CI and visual regression verification pending | Main-player and lock-screen lyrics share one panel. Single-voice text follows script direction automatically; duet lanes remain provider-assigned. The manual Left/Center/Right selector and its preference are removed. |
 | Two-minute listening milestone | Hybrid Music | Retained; animation revision pending verification | The indicator still activates after 120 seconds of audible playback and survives pauses on the same track without changing play-count rules. Its updated visibility animation follows the reduced-motion setting; CI and visual validation are pending. |
@@ -60,6 +61,12 @@ Auvalys/Auralys is a design inspiration reference, not a source-code or asset de
 | Equalizer Basic/Pro | BitChord | Integrated by feature patch | Labels the existing tone-pad and seven-band modes; keeps the same DSP |
 | Search navigation placement | Hybrid Music | Integrated by feature patch | Search can remain in the bottom navigation and be positioned at any of its five slots; the existing combined top-bar option remains available |
 | Swipe tabs and smooth transitions | BitChord | Retained in primary base | Horizontal tab-bar dragging and spring transitions are already present, with reduced-motion support |
+| Floating Island | Hybrid Music | Not implemented | No overlay service, MediaSession control surface, permission flow or fallback mini-player was added. |
+| Lyrics Story Generator | Hybrid Music | Not implemented | The existing synced-lyrics editor remains; there is no template/render/export workflow. |
+| Animated Music Poster | Hybrid Music | Not implemented | No poster studio or shared image/video rendering pipeline was added. |
+| Expanded Recap and Streak | Hybrid Music | Partial | BitChord Replay, listening history and the two-minute milestone remain. The requested persistent listening aggregates, streak calendar, period recaps, local data controls and shareable recap are not implemented. |
+| Global Liquid Glass enhancement | Hybrid Music | Not implemented | Existing optional BitChord Glass mode remains; the requested additional global material treatment was not added. |
+| Liquid Glass navigation enhancement | Hybrid Music | Not implemented | Existing BitChord swipe and spring navigation remain; capsule/elastic indicator changes and their validation were not added. |
 | Music source resolver | BitChord | Retained in primary base | Keep addon, opt-in JioSaavn and YouTube Music integrations and existing quality negotiation; do not add a second resolver or unverified provider |
 | About Hybrid Music identity and links | Hybrid Music | Integrated by preparation patch | Upstream legal attribution remains intact |
 | Indonesian localization | Hybrid Music | Partial | Existing Indonesian resources are retained; known English fall-through strings and product references are patched and require full locale review |
@@ -75,7 +82,7 @@ The Android resource layer and Compose Multiplatform resource layer both require
 
 ## Data migration and compatibility gate
 
-The current `integration/feature-map.json` records `release_ready: true` and `data_migration_verified: true`, with `release_validation.status: "verified"` dated `2026-12-27`. This is the maintainer's recorded physical-device validation attestation. The source audit checks that the record is present, well-formed and consistent; it does not independently repeat or certify the physical-device test.
+The current source candidate keeps `release_ready: false` and `data_migration_verified: false` with `release_validation.status: "pending-verification"`. The new generated What's New UI and its Android integration have not passed a build or physical-device update test in this session. Keep both gates closed until the exact candidate has passed CI and its migration/update behavior is independently validated on a real device.
 
 Keeping the same application ID alone does not prove that an existing Hybrid Music installation can be upgraded safely. The maintainer's validation record must be backed by an actual upgrade-install test with the permanent signing key and verification of playlists, likes, listening history, settings and backups. Old database files must not be deleted as part of migration. Keep either release boolean false and the validation status pending until that evidence exists; do not mark a gate true merely to make CI pass.
 
@@ -93,4 +100,4 @@ The public release workflow requires all of the following:
 
 The feature ledger remains authoritative about individual feature completeness. A release approval does not convert `candidate-not-integrated`, `scope-review` or `partial` items into shipped features. In particular, Metrolist donor candidates, incomplete Indonesian localization, pending in-app updater CI/device-install verification and pending Vivo V23e-specific physical audio validation must remain accurately disclosed and must not be advertised as completed.
 
-A source-audit pass is not a build pass, and a build pass is not a device-test pass. The workflow performs those checks separately and creates a public GitHub Release only when every automated gate and explicit maintainer confirmation succeeds.
+A source-audit pass is not a build pass, and a build pass is not a device-test pass. The workflow performs those checks separately and creates a public GitHub Release only when every automated gate and explicit maintainer confirmation succeeds. The exact current source is not approved for public publishing.
