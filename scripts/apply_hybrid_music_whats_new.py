@@ -18,11 +18,12 @@ def replace_once(source: str, before: str, after: str, label: str) -> str:
 
 def append_strings(path: Path, entries: list[tuple[str, str]]) -> None:
     source = path.read_text(encoding="utf-8")
-    additions = [
-        f'    <string name="{name}">{escape(value)}</string>'
-        for name, value in entries
-        if not re.search(r'<string\s+name="' + re.escape(name) + r'"\s*>', source)
-    ]
+    additions: list[str] = []
+    for name, value in entries:
+        if re.search(r'<string\s+name="' + re.escape(name) + r'"\s*>', source):
+            continue
+        escaped_value = escape(value.replace("'", "\\'"))
+        additions.append(f'    <string name="{name}">{escaped_value}</string>')
     if not additions:
         return
     if source.count("</resources>") != 1:
