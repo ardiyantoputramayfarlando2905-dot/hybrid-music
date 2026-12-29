@@ -2,7 +2,7 @@
 
 **Hybrid Music** is an Android music player whose primary application foundation is **BitChord**. Metrolist is retained as a pinned source of selected features that can be adapted without introducing a second app shell or playback stack.
 
-> **Current public release: v7.1.2 (versionCode 164).** The current source adds a What's New/release-history integration candidate; it is not release-ready until source audit, build, tests, signing/version checks, and device validation pass. This repository does not contain a built APK for the candidate.
+> **Current public release: v7.1.2 (versionCode 164).** The v7.1.3 candidate (versionCode 165) has maintainer-confirmed physical Android installation, normal operation, and upgrade/data-migration verification dated 2026-12-30, with no bugs reported. The final source revision still must pass its GitHub Actions source audit, Android tests/build, signing and APK integrity checks before a public v7.1.3 release.
 
 ## Primary foundation
 
@@ -62,19 +62,19 @@ APK downloads still require the published SHA-256 digest, matching package ident
 
 The updater reports Android's final PackageInstaller result instead of treating download completion as installation success. The existing app remains installed unless Android completes the replacement successfully; failed installs retain the downloaded APK and surface the installer failure.
 
-The updater also provides a version-aware What's New panel after an app upgrade and a recent release history in About. Release notes are read from the same GitHub Releases feed; unavailable metadata is shown as an explicit fallback. The candidate implementation still requires build and Android-device verification before release.
+The updater also provides a version-aware What's New panel after an app upgrade and a recent release history in About. Release notes are read from the same GitHub Releases feed; unavailable metadata is shown as an explicit fallback. The maintainer has confirmed physical-device testing of the v7.1.3 candidate; automated source audit, unit tests, production build, signing and APK integrity checks must still pass before publication.
 
 ## Feature status for the current candidate
 
-The What's New integration is partial until its generated Android source passes build, unit and device validation. The Floating Island, Lyrics Story Generator and Animated Music Poster are not implemented. Replay, listening history and the existing listening milestone are retained, but the expanded recap/streak request is partial. Existing BitChord Glass and swipe navigation are retained; the requested global glass and elastic navigation enhancements are not implemented. See [the feature ledger](docs/INTEGRATION.md) for precise status and release gates.
+The What's New integration remains partial until its generated Android source passes build and unit validation. The maintainer's overall device-test confirmation does not replace these automated checks. The Floating Island, Lyrics Story Generator and Animated Music Poster are not implemented. Replay, listening history and the existing listening milestone are retained, but the expanded recap/streak request is partial. Existing BitChord Glass and swipe navigation are retained; the requested global glass and elastic navigation enhancements are not implemented. See [the feature ledger](docs/INTEGRATION.md) for precise status and release gates.
 
 ## Build and release
 
 GitHub Actions checks the exact pinned BitChord and Metrolist source revisions, prepares BitChord as Hybrid Music, runs Android unit tests and builds signed production APK candidates. Baseline artifacts use a temporary CI key and **cannot update an installation signed with the permanent release key**.
 
-The manual release workflow verifies the permanent keystore certificate against the latest published APK and checks that the new versionCode is higher. If the data-migration gate is still closed, a publish request continues as a permanently signed candidate artifact and does not create a public GitHub Release. Public publishing remains blocked until the candidate passes data-migration review, real-device installation, playback, audio-output, UI-mode and compatibility tests.
+The manual release workflow verifies the permanent keystore certificate against the latest published APK and checks that the new versionCode is higher. The maintainer-confirmed data-migration gate is recorded for v7.1.3; public publishing still requires the current pinned-source audit, Android unit tests, production build, APK identity/signature checks, and explicit publish-mode confirmation.
 
-JavaScript-based GitHub Actions are pinned to Node.js 24-compatible revisions. The public-release and migration gates remain closed until the required signed upgrade and real-device validations are recorded.
+JavaScript-based GitHub Actions are pinned to Node.js 24-compatible revisions. The migration verification is recorded for v7.1.3 based on maintainer confirmation. Public publication remains blocked until the automated build and release-integrity checks pass.
 
 ## License
 
