@@ -200,8 +200,11 @@ def main() -> int:
     main = replace_once(
         main,
         "import androidx.compose.material3.CircularProgressIndicator\n",
-        "import androidx.compose.material3.AlertDialog\nimport androidx.compose.material3.CircularProgressIndicator\n",
-        "What's New dialog import",
+        "import androidx.compose.foundation.rememberScrollState\n"
+        "import androidx.compose.foundation.verticalScroll\n"
+        "import androidx.compose.material3.AlertDialog\n"
+        "import androidx.compose.material3.CircularProgressIndicator\n",
+        "What's New dialog and scrolling imports",
     )
     main = replace_once(
         main,

@@ -297,6 +297,8 @@ def main() -> int:
         "releaseNotesFrom",
         "dismissWhatsNew",
         "whatsNewResolved",
+        "import androidx.compose.foundation.rememberScrollState",
+        "import androidx.compose.foundation.verticalScroll",
         "KEY_LAST_SHOWN_VERSION",
         "firstInstallTime",
         "Release metadata for",
