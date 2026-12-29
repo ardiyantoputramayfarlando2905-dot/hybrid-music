@@ -115,6 +115,7 @@ def main() -> int:
         "scope-review",
         "integrated",
         "partial",
+        "not-implemented",
     }
     for feature in manifest["features"]:
         require(
@@ -138,10 +139,12 @@ def main() -> int:
         "THIRD-PARTY-NOTICES.md",
         "README.md",
         "docs/INTEGRATION.md",
+        "docs/TESTING.md",
         "scripts/prepare_bitchord_base.py",
         "scripts/apply_hybrid_music_patches.py",
         "scripts/apply_hybrid_music_features.py",
         "scripts/apply_hybrid_music_update_channels.py",
+        "scripts/apply_hybrid_music_whats_new.py",
         "scripts/upgrade_bitchord_toolchain.py",
         "scripts/ci_baseline_build.sh",
         "scripts/patch_indonesian_localization.py",
@@ -236,6 +239,7 @@ def main() -> int:
         "patch_equalizer_basic_pro(root)",
         "patch_search_navigation(root)",
         "apply_hybrid_music_update_channels.py",
+        "apply_hybrid_music_whats_new.py",
         "AppSettings.hybridVolume.collect",
         "AppSettings.setSeparateSearchTab",
         "PCM_24(\"24-bit PCM\")",
@@ -284,6 +288,22 @@ def main() -> int:
         "hybrid_update_channel_stable",
     ):
         require(token in channel_patch, f"Hybrid Music update-channel patch is missing {token}")
+    whats_new_patch = (
+        ROOT / "scripts/apply_hybrid_music_whats_new.py"
+    ).read_text(encoding="utf-8")
+    for token in (
+        "loadWhatsNewIfNeeded",
+        "loadReleaseHistory",
+        "releaseNotesFrom",
+        "dismissWhatsNew",
+        "whatsNewResolved",
+        "import androidx.compose.foundation.rememberScrollState",
+        "import androidx.compose.foundation.verticalScroll",
+        "KEY_LAST_SHOWN_VERSION",
+        "firstInstallTime",
+        "Release metadata for",
+    ):
+        require(token in whats_new_patch, f"What's New integration is missing {token}")
 
     require(
         feature_patch.count(
@@ -299,6 +319,7 @@ def main() -> int:
         "integration/templates/LyricsTextAlignmentTest.kt",
         "integration/templates/ListeningRecorderMilestoneTest.kt",
         "integration/templates/SyncedLyricsEditorActivity.kt",
+        "integration/templates/WhatsNewReleaseNotesTest.kt",
     ):
         require((ROOT / template).is_file(), f"Hybrid Music feature template is missing: {template}")
     lyric_editor = (ROOT / "integration/templates/SyncedLyricsEditorActivity.kt").read_text(
@@ -307,6 +328,18 @@ def main() -> int:
     require("import com.music.bitchord.R" in lyric_editor, "synced lyrics editor must import the app R class")
 
     release_workflow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+    for token in (
+        'default: "7.1.3"',
+        "default: 165",
+        "VERSION_CODE < 165",
+        "Release date (UTC): $release_date",
+        "Release channel: $release_channel",
+        "### New Features",
+        "### Improvements",
+        "### Bug Fixes",
+        "### Other Changes",
+    ):
+        require(token in release_workflow, f"release metadata/changelog generation is missing {token}")
     require(
         "https://wa.me/6285864446855" in release_workflow
         and "https://wa.me/628132753301" not in release_workflow,

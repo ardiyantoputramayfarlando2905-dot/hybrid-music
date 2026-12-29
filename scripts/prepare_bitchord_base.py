@@ -33,8 +33,8 @@ SOURCE_URL = (
 # Keep identity constants visible for audits / humans.
 RELEASE_REPO = "ardiyantoputramayfarlando2905-dot/hybrid-music"
 APPLICATION_ID = "com.zeein.hybridmusic"
-VERSION_CODE = 159
-VERSION_NAME = "4.0.0"
+VERSION_CODE = 165
+VERSION_NAME = "7.1.3"
 
 
 def fetch_source() -> str:
@@ -88,7 +88,7 @@ def main() -> int:
     manifest_source = manifest_source.replace(old_queries, new_queries, 1)
     manifest.write_text(manifest_source, encoding="utf-8")
 
-    # Version identity for Hybrid Music 4.0.0
+    # Version identity for the next Hybrid Music release candidate.
     text = text.replace("VERSION_CODE = 158", f"VERSION_CODE = {VERSION_CODE}")
     text = text.replace('VERSION_NAME = "3.1.0"', f'VERSION_NAME = "{VERSION_NAME}"')
 
@@ -148,11 +148,14 @@ def main() -> int:
 
     impl = pathlib.Path(__file__).with_name("_prepare_bitchord_base_impl.py")
     impl.write_text(text, encoding="utf-8")
-    result = subprocess.call([sys.executable, str(impl), str(root)])
-    if result != 0:
-        return result
-    patcher = pathlib.Path(__file__).with_name("apply_hybrid_music_patches.py")
-    return subprocess.call([sys.executable, str(patcher), str(root)])
+    try:
+        result = subprocess.call([sys.executable, str(impl), str(root)])
+        if result != 0:
+            return result
+        patcher = pathlib.Path(__file__).with_name("apply_hybrid_music_patches.py")
+        return subprocess.call([sys.executable, str(patcher), str(root)])
+    finally:
+        impl.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

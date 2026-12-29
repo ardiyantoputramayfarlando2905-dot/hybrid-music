@@ -47,8 +47,8 @@ for apk in "${apks[@]}"; do
   badging="$("$aapt" dump badging "$apk")"
   grep -F "package: name='com.zeein.hybridmusic'" <<< "$badging"
   grep -F "application-label:'Hybrid Music'" <<< "$badging"
-  grep -F "versionCode='159'" <<< "$badging"
+  grep -F "versionCode='165'" <<< "$badging"
   cp "$apk" artifact/apks/
 done
 sha256sum artifact/apks/*.apk > artifact/SHA256SUMS
-printf '%s\n' "BITCHORD-PRIMARY INTEGRATION CANDIDATE" "version 4.0.0 (159)" "Temporary CI signing key" > artifact/BUILD-STATUS.txt
+printf '%s\n' "BITCHORD-PRIMARY INTEGRATION CANDIDATE" "version 7.1.3 (165)" "Temporary CI signing key" > artifact/BUILD-STATUS.txt

@@ -1,6 +1,6 @@
 # HYBRID-MUSIC — GitHub Release Description (Draft)
 
-> **DRAFT ONLY — NOT PUBLISHED. Target release: v7.1.0 / versionCode 162.** The public Release must be created by the manual workflow after permanent signing, data-migration verification and real-device testing. Never attach an artifact signed with a temporary CI key.
+> **DRAFT ONLY — NOT PUBLISHED. Target release: v7.1.3 / versionCode 165.** The public Release must be created by the manual workflow after permanent signing, source/build checks, data-migration verification and real-device testing. Never attach an artifact signed with a temporary CI key.
 
 ## About
 
@@ -14,13 +14,14 @@ The candidate uses Gradle 9.8.1, Android Gradle Plugin 9.4.1, Kotlin 2.5.0 and C
 
 ## Included in the migration candidate
 
+- Version-aware What's New panel shown once after an app upgrade, with release date/version metadata and a browsable release history in About. Metadata is sourced from the same Hybrid Music Releases feed used by the updater; unavailable metadata has an explicit fallback.
 - Hybrid Music application identity and **Tentang Hybrid Music** page with official developer and community contacts.
 - BitChord's native Android UI, component hierarchy, navigation, player, queue, MediaSession and settings as the primary foundation.
 - Standard BitChord display mode by default, with optional BitChord Glass presentation when supported.
 - Indonesian Android and shared Compose resource updates for the identified English fallback strings.
 - Source archive, GPL notices, build information and SHA-256 checksums.
 
-**Validation note:** The CI workflow runs BitChord app unit tests and verifies APK archive integrity, signature, alignment, package identity and launcher label. Real-device testing is still required for data migration, playback, output devices and both display modes.
+**Validation note:** This is a draft. The What's New candidate has not yet passed the Android build or device tests. Do not publish until the exact candidate passes CI and physical-device update, playback, migration, output-device and UI-mode tests.
 
 ## Metrolist feature donor status
 
