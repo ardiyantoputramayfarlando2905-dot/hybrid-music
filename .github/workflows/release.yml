@@ -439,35 +439,48 @@ jobs:
           - Release channel: $release_channel
 
           ## Summary
-          Adds version-aware What's New information after app upgrades and browsable release history in About.
+          Hybrid Music 7.1.5 brings Replay listening activity, playlist-file import, richer lyrics and lock-screen controls, and more accurate audio-output reporting. It also adds search, appearance, updater, and interaction refinements. Hardware- and provider-dependent behavior is described in the scope notes below.
 
           ### New Features
-          - A What's New panel shows the installed version's published release notes after an upgrade.
-          - About includes the recent release-notes history.
+          - **Replay daily streaks:** current and best streaks with a Sunday-first listening calendar. A day qualifies after at least 60 seconds of audible playback; paused, buffering, or muted playback does not count.
+          - **Playlist-file import:** choose CSV, M3U, or M3U8 files and match their entries through Hybrid Music's existing playlist flow.
+          - **Synced lyrics tools:** edit and import/export LRC files, insert the current playback timestamp, save custom timed lyrics per track, and jump to marked or repeated sections with the Ke Reff action.
+          - **Lock-screen styles:** choose Cinema, Vinyl, Poster, Minimal, or Giant, or create a Custom layout using clock and artwork settings.
+          - **Search placement:** keep Search as a bottom tab, move it among the five navigation positions, or expose it as a top-bar action.
+          - **Listening routines and personalization:** save playback routines using equalizer settings, playback speed, and app-level volume; customize accent color, typography, and appearance.
+          - **What's New and release history:** show version-aware release information after an upgrade and browse recent release notes from About.
 
           ### Improvements
-          - The panel records the version after it is dismissed and does not repeat on every launch.
-          - Missing release metadata produces an informative fallback rather than a blank panel.
+          - Audio output status reports the configured sink format when it is known, labels fallbacks clearly, and avoids treating advertised device profiles as proof of the active output format.
+          - Explicit PCM16 preference is respected during Bluetooth negotiation. High-precision requests use route-aware negotiation and a safe fallback when the requested format cannot be opened.
+          - The Vivo V23e speaker compatibility safeguard is retained.
+          - Lock-screen and in-app lyrics reuse the shared lyrics panel and playhead path.
+          - Search-field press, placeholder, and clear-button transitions use spring/fade motion and respect the existing reduced-animation preference.
+          - Replay branding is consistent across story headers, share artwork, exported files, and lyrics share cards.
+          - Manual update checks and the Stable / Pre-release / Both release-channel selector are available in About.
+          - Basic and Pro equalizer labels clarify the existing tone-pad and seven-band controls without replacing the underlying audio-processing path.
 
           ### Bug Fixes
-          - No additional release-specific bug fixes are claimed.
+          - Corrected Bluetooth output negotiation so an explicit 16-bit PCM selection is not overridden solely by a high-resolution codec-depth report.
+          - Prevented ordinary shared/Media3 AudioTrack routes from selecting packed PCM24 based only on a direct-profile or shared-route advertisement.
+          - Corrected output-format reporting so fallback or unknown sink encodings are not presented as confirmed active precision.
+          - Excluded paused, buffering, and muted playback from the daily audible-listening streak counter.
 
           ### Other Changes
-          - No additional release-specific changes are claimed.
+          - BitChord 1.12 remains the single primary Android app, navigation, playback, queue, and MediaSession foundation.
+          - Hybrid Music retains its existing application ID and permanent release-signing identity.
+          - Standard BitChord presentation remains the default; the optional BitChord Glass mode is retained.
+          - Build toolchain: Gradle 9.8.1, AGP 9.4.1, Kotlin 2.5.0, and Compose Multiplatform 1.12.1.
+
+          ### Compatibility and Scope
+          - Float32 is requested only when selected and permitted by the active route. The configured AudioTrack result is authoritative; the app may fall back to PCM16 when necessary.
+          - Packed PCM24 and integer PCM32 are limited to a compatible exclusive USB bit-perfect path. A device's advertised encodings alone do not confirm that the format is active. A compatible USB DAC and route-specific verification are required.
+          - Playlist-file import covers CSV, M3U, and M3U8. This does not add broad YouTube Music or Apple Music link import.
+          - Replay streak visuals, the two-minute lyrics milestone, some lyrics alignment behavior, search-field motion coverage, and certain route-specific audio behaviors remain partially scoped or require broader device/provider verification.
+          - Metrolist donor features such as Shazam, DLNA/F-Cast/Sonos, broad external-service playlist import, and backup-compatibility ports are not integrated in this release.
+          - The expanded Lyrics Story Generator, Animated Music Poster studio, Floating Island, and global Liquid Glass redesign are not included in this release.
 
           Hybrid Music is developed and maintained by **Putra Mayfarlando Ardiyanto**.
-
-          ## Primary base
-          - BitChord 1.12 is the Android app, UI/UX, navigation, playback and queue foundation.
-          - Hybrid Music keeps its existing application ID and its permanent release signature.
-          - Standard BitChord presentation is the default; BitChord Glass is optional.
-          - Build toolchain: Gradle 9.8.1, AGP 9.4.1, Kotlin 2.5.0 and Compose Multiplatform 1.12.1.
-
-          ## Metrolist feature donor
-          Metrolist is pinned as a donor source. Unique DLNA/F-Cast/Sonos, Shazam, broad playlist-import and backup-compatibility ports are only available after they are integrated and tested.
-
-          ## Compatibility
-          The v7.1.5 data-migration path has been recorded as verified by maintainer-performed testing on a physical Android device. Preserve normal backups and do not clear old database files as part of an upgrade.
 
           ## Official links
           - WhatsApp: https://wa.me/6285864446855
