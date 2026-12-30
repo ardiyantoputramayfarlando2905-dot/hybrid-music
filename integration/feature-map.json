@@ -343,6 +343,13 @@
       "status": "integrated",
       "implementation": "scripts/apply_hybrid_music_complete_update.py",
       "reason": "The complete-update patch changes the Replay story header/wordmark, Replay share poster, exported folder/filename and lyrics share-card branding to Hybrid Music; the upstream attribution line and legal notices remain unchanged."
+    },
+    {
+      "id": "hybrid-search-field-motion",
+      "owner": "hybrid",
+      "status": "partial",
+      "implementation": "scripts/apply_hybrid_music_features.py",
+      "reason": "Adds spring press-squash to magnifier and clear actions, expand/fade transitions for clear and placeholder, and animated size changes. It reads the existing AppSettings.reduceAnimation preference via a composition local. Existing BitChord spring tab-glide, player and origin-aware menu interactions are preserved; the full named interaction set/global liquid-glass refresh is not complete."
     }
   ]
 }
