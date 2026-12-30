@@ -33,7 +33,7 @@ class AudioOutputStatusTest {
 
             val status = AudioOutputStatus.current.value
             assertTrue(status.precisionFallback)
-            assertEquals("16-bit fallback", AudioOutputStatus.encodingLabel(status))
+            assertEquals("16-bit PCM fallback", AudioOutputStatus.encodingLabel(status))
             assertEquals("Active AudioTrack is 16-bit PCM although 32-bit float was requested", status.fallbackDetail)
         } finally {
             AudioOutputStatus.current.value = previous
@@ -54,7 +54,7 @@ class AudioOutputStatusTest {
 
             val status = AudioOutputStatus.current.value
             assertTrue(status.precisionFallback)
-            assertEquals("16-bit fallback", AudioOutputStatus.encodingLabel(status))
+            assertEquals("16-bit PCM fallback", AudioOutputStatus.encodingLabel(status))
             assertTrue(status.fallbackDetail!!.contains("24-bit PCM was requested"))
         } finally {
             AudioOutputStatus.current.value = previous
