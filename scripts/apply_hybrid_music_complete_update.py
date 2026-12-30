@@ -150,7 +150,7 @@ def patch_playlist_file_import(root: Path) -> None:
     )
     source = replace_once(
         source,
-        "                PillTextField(\n",
+        "                PillTextField(\n                    value = link,\n",
         """                Text(
                     text = stringResource(R.string.playlist_import_file),
                     modifier = Modifier
@@ -165,6 +165,7 @@ def patch_playlist_file_import(root: Path) -> None:
                     textAlign = TextAlign.Center,
                 )
                 PillTextField(
+                    value = link,
 """,
         "playlist file import action",
     )
