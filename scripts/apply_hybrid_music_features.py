@@ -447,7 +447,7 @@ def patch_audio_route_precision_truth(root: Path) -> None:
         if (routeKind == AudioRouting.Kind.BLUETOOTH && (bluetoothCodecBitDepth ?: 0) > 16) {
             return true
         }
-        if (requestedMode == OutputPcmMode.PCM_16) return false
+        if (requestedMode != OutputPcmMode.FLOAT_32) return false
         if (routeKind == AudioRouting.Kind.PHONE && isVivoV23e(deviceModel, deviceManufacturer)) {
             return false
         }
@@ -464,9 +464,9 @@ def patch_audio_route_precision_truth(root: Path) -> None:
  * result remains authoritative and drives any fallback.
 """,
         """ * The active AudioTrack configuration confirms the shared output format.
- * The V2116 phone route retains its PCM16 safety cap. Authoritative high-bit-depth
- * Bluetooth codec telemetry may request Float32 upstream; ordinary external
- * routes require an advertised Float32 profile.
+ * The V2116 phone route retains its PCM16 safety cap. Packed PCM24 and
+ * integer PCM32 are reserved for an opened exclusive USB route; standard
+ * Media3 output negotiates only Float32 or PCM16.
 """,
         "document route-specific Float32 negotiation and measurement",
     )
@@ -486,8 +486,7 @@ def patch_audio_route_precision_truth(root: Path) -> None:
         """if (requestedMode == OutputPcmMode.FLOAT_32 && directSupport.supportsFloat && delegateSupportsFloat &&
             !(routeKind == AudioRouting.Kind.PHONE && AudioOutputPolicy.isVivoV23e())
         ) {""",
-        """if ((requestedMode != OutputPcmMode.PCM_16 ||
-            routeKind == AudioRouting.Kind.BLUETOOTH && (btCodecBitDepth ?: 0) > 16) &&
+        """if (requestedMode == OutputPcmMode.FLOAT_32 &&
             directSupport.supportsFloat && delegateSupportsFloat &&
             !(routeKind == AudioRouting.Kind.PHONE && AudioOutputPolicy.isVivoV23e())
         ) {""",
