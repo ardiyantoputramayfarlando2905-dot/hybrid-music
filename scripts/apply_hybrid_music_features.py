@@ -2903,18 +2903,11 @@ def patch_search_field_motion(root: Path) -> None:
         search,
         "import com.music.bitchord.sharedui.resources.*\n",
         "import com.music.bitchord.sharedui.resources.*\n"
-        "import androidx.compose.animation.AnimatedVisibility\n"
-        "import androidx.compose.animation.EnterTransition\n"
-        "import androidx.compose.animation.ExitTransition\n"
         "import androidx.compose.animation.animateContentSize\n"
-        "import androidx.compose.animation.expandHorizontally\n"
-        "import androidx.compose.animation.fadeIn\n"
-        "import androidx.compose.animation.fadeOut\n"
-        "import androidx.compose.animation.shrinkHorizontally\n"
         "import androidx.compose.animation.core.animateFloatAsState\n"
         "import androidx.compose.animation.core.spring\n"
         "import androidx.compose.animation.core.snap\n",
-        "SearchField motion imports",
+        "SearchField motion imports without scope-bound AnimatedVisibility",
     )
     search = replace_once(
         search,
@@ -2929,7 +2922,7 @@ def patch_search_field_motion(root: Path) -> None:
         "import androidx.compose.ui.draw.clip\n",
         "import androidx.compose.ui.draw.clip\n"
         "import androidx.compose.ui.graphics.graphicsLayer\n",
-        "SearchField press scale graphics layer",
+        "SearchField press and alpha graphics layer",
     )
     search = replace_once(
         search,
@@ -2950,8 +2943,18 @@ def patch_search_field_motion(root: Path) -> None:
         animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.56f, stiffness = 720f),
         label = "clearSearchPressScale",
     ).value
+    val placeholderAlpha = animateFloatAsState(
+        targetValue = if (query.isEmpty()) 1f else 0f,
+        animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.82f, stiffness = 540f),
+        label = "searchPlaceholderAlpha",
+    ).value
+    val clearAlpha = animateFloatAsState(
+        targetValue = if (query.isNotEmpty()) 1f else 0f,
+        animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.82f, stiffness = 540f),
+        label = "clearSearchAlpha",
+    ).value
 """,
-        "SearchField spring press state",
+        "SearchField spring press and fade state",
     )
     search = replace_once(
         search,
@@ -2982,43 +2985,46 @@ def patch_search_field_motion(root: Path) -> None:
     )
     search = replace_once(
         search,
-        "            if (query.isEmpty()) {\n                Text(\n",
-        """            AnimatedVisibility(
-                visible = query.isEmpty(),
-                enter = if (reduceMotion) EnterTransition.None else fadeIn(),
-                exit = if (reduceMotion) ExitTransition.None else fadeOut(),
-            ) {
+        """            if (query.isEmpty()) {
                 Text(
+                    text = placeholder,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
 """,
-        "fade the search placeholder",
+        """            Text(
+                text = placeholder,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.graphicsLayer { alpha = placeholderAlpha },
+""",
+        "fade placeholder without scope-bound AnimatedVisibility",
     )
     search = replace_once(
         search,
-        "        if (query.isNotEmpty()) {\n            Box(\n",
-        """        AnimatedVisibility(
-            visible = query.isNotEmpty(),
-            enter = if (reduceMotion) EnterTransition.None else fadeIn() + expandHorizontally(),
-            exit = if (reduceMotion) ExitTransition.None else shrinkHorizontally() + fadeOut(),
-        ) {
+        """        if (query.isNotEmpty()) {
             Box(
-""",
-        "expand and collapse the clear action",
-    )
-    search = replace_once(
-        search,
-        "                    .size(28.dp)\n                    .clip(CircleShape)\n                    .clickable {\n",
-        """                    .size(28.dp)
-                    .graphicsLayer {
-                        scaleX = clearScale
-                        scaleY = clearScale
-                    }
+                modifier = Modifier
+                    .size(28.dp)
                     .clip(CircleShape)
-                    .clickable(
-                        interactionSource = clearInteraction,
-                        indication = null,
-                    ) {
+                    .clickable {
 """,
-        "add spring squash to clear button",
+        """        Box(
+            modifier = Modifier
+                .animateContentSize(animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.82f, stiffness = 540f))
+                .size(if (query.isNotEmpty()) 28.dp else 0.dp)
+                .graphicsLayer {
+                    alpha = clearAlpha
+                    scaleX = clearScale
+                    scaleY = clearScale
+                }
+                .clip(CircleShape)
+                .clickable(
+                    interactionSource = clearInteraction,
+                    indication = null,
+                    enabled = query.isNotEmpty(),
+                ) {
+""",
+        "animate clear affordance with alpha and size without AnimatedVisibility",
     )
     search_path.write_text(search, encoding="utf-8")
 
