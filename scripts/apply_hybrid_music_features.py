@@ -710,7 +710,7 @@ def patch_audio_route_precision_truth(root: Path) -> None:
     no_float_sink_test = replace_once(
         no_float_sink_test,
         "assertEquals(PcmEncoding.PCM_16BIT, noFloatSink.output.encoding)",
-        "assertEquals(PcmEncoding.PCM_16BIT, noFloatSink.output.encoding)\\n"
+        "assertEquals(PcmEncoding.PCM_16BIT, noFloatSink.output.encoding)\n"
         "        assertEquals(FallbackReason.ROUTE_LIMITATION, noFloatSink.output.fallbackReason)",
         "Bluetooth Float32 fallback reason",
     )
