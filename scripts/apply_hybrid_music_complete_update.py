@@ -248,6 +248,13 @@ def patch_daily_streak(root: Path) -> None:
     replay = replay_path.read_text(encoding="utf-8")
     replay = replace_once(
         replay,
+        "import androidx.compose.runtime.mutableStateOf\n",
+        "import androidx.compose.runtime.mutableStateOf\n"
+        "import androidx.compose.runtime.remember\n",
+        "Replay streak remember import",
+    )
+    replay = replace_once(
+        replay,
         "import com.music.bitchord.data.stats.ArtistFacts\n",
         "import com.music.bitchord.data.stats.ArtistFacts\n"
         "import com.music.bitchord.data.stats.ListeningStats\n"
