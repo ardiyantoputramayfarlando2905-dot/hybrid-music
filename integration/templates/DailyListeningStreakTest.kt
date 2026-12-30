@@ -1,5 +1,6 @@
 package com.music.bitchord.data.stats
 
+import java.time.DayOfWeek
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -37,5 +38,22 @@ class DailyListeningStreakTest {
         val today = LocalDate.of(2026, 12, 30)
         val result = calculateListeningStreak(setOf(today.minusDays(1), today), today)
         assertEquals(2, result.currentDays)
+    }
+
+    @Test
+    fun calendarIsSundayFirstAndIncludesToday() {
+        val today = LocalDate.of(2026, 12, 30)
+        val result = calculateListeningStreak(setOf(today), today)
+        assertEquals(DayOfWeek.SUNDAY, result.recentDays.first().dayOfWeek)
+        assertTrue(today in result.recentDays)
+        assertEquals(0, result.recentDays.size % 7)
+        assertTrue(result.recentDays.size >= 35)
+    }
+
+    @Test
+    fun dailyGoalRequiresAtLeastSixtySeconds() {
+        assertFalse(qualifiesForDailyStreak(59_999L))
+        assertTrue(qualifiesForDailyStreak(60_000L))
+        assertTrue(qualifiesForDailyStreak(60_001L))
     }
 }

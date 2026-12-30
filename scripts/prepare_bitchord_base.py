@@ -33,8 +33,8 @@ SOURCE_URL = (
 # Keep identity constants visible for audits / humans.
 RELEASE_REPO = "ardiyantoputramayfarlando2905-dot/hybrid-music"
 APPLICATION_ID = "com.zeein.hybridmusic"
-VERSION_CODE = 165
-VERSION_NAME = "7.1.3"
+VERSION_CODE = 167
+VERSION_NAME = "7.1.5"
 
 
 def fetch_source() -> str:

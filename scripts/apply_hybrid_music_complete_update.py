@@ -169,6 +169,11 @@ def patch_daily_streak(root: Path) -> None:
         "DailyStreakCard.kt",
         "app/src/main/java/com/music/bitchord/ui/replay/DailyStreakCard.kt",
     )
+    copy_template(
+        root,
+        "ListeningRecorderAudibleTest.kt",
+        "app/src/test/java/com/music/bitchord/data/stats/ListeningRecorderAudibleTest.kt",
+    )
 
     stats_path = root / "app/src/main/java/com/music/bitchord/data/stats/ListeningStats.kt"
     stats = stats_path.read_text(encoding="utf-8")
@@ -180,7 +185,7 @@ def patch_daily_streak(root: Path) -> None:
      * used by Replay. One day counts after at least one minute of audible music.
      * This includes merged peer buckets because Replay reads those too.
      */
-    suspend fun streak(today: LocalDate = LocalDate.now()): ListeningStreak =
+    suspend fun streak(today: LocalDate = todayInListeningTimeZone()): ListeningStreak =
         withContext(Dispatchers.IO) {
             flushAndAwait()
             val activeDays = HashSet<LocalDate>()
@@ -189,7 +194,7 @@ def patch_daily_streak(root: Path) -> None:
                     val bucketMonth = runCatching { YearMonth.parse(bucket.month) }.getOrNull()
                         ?: month
                     bucket.days.forEach { (day, listenedMs) ->
-                        if (listenedMs >= MIN_STREAK_LISTENING_MS) {
+                        if (qualifiesForDailyStreak(listenedMs)) {
                             runCatching { bucketMonth.atDay(day) }.getOrNull()?.let(activeDays::add)
                         }
                     }
@@ -205,10 +210,90 @@ def patch_daily_streak(root: Path) -> None:
     stats = replace_once(
         stats,
         "object ListeningStats {\n",
-        "object ListeningStats {\n\n    private const val MIN_STREAK_LISTENING_MS = 60_000L\n",
+        "object ListeningStats {\n\n    internal const val MIN_STREAK_LISTENING_MS = 60_000L\n",
         "daily streak one-minute threshold",
     )
     stats_path.write_text(stats, encoding="utf-8")
+
+    recorder_path = root / "app/src/main/java/com/music/bitchord/data/stats/ListeningRecorder.kt"
+    recorder = recorder_path.read_text(encoding="utf-8")
+    recorder = replace_once(
+        recorder,
+        "object ListeningRecorder {\n",
+        """object ListeningRecorder {
+
+    private const val MIN_AUDIBLE_OUTPUT_VOLUME = 0.001f
+
+    /** Paused, buffering or muted output must not advance the listening clock. */
+    internal fun shouldRecordAudiblePlayback(
+        isPlaying: Boolean,
+        outputVolume: Float,
+        systemOutputAudible: Boolean = true,
+    ): Boolean = isPlaying && systemOutputAudible &&
+        outputVolume.isFinite() && outputVolume > MIN_AUDIBLE_OUTPUT_VOLUME
+
+""",
+        "audible-only listening recorder guard",
+    )
+    recorder_path.write_text(recorder, encoding="utf-8")
+
+    service_path = root / "app/src/main/java/com/music/bitchord/playback/PlaybackService.kt"
+    service = service_path.read_text(encoding="utf-8")
+    service = replace_once(
+        service,
+        "            var remoteSampling = false\n",
+        "            var remoteSampling = false\n            var localSampling = false\n",
+        "track local audible sampling state",
+    )
+    service = replace_once(
+        service,
+        "                if (player != null && player.isPlaying) {\n",
+        """                val systemOutputAudible = getSystemService(android.media.AudioManager::class.java)
+                    ?.let { it.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) > 0 } ?: true
+                if (player != null && ListeningRecorder.shouldRecordAudiblePlayback(
+                        player.isPlaying,
+                        player.volume,
+                        systemOutputAudible,
+                    )
+                ) {
+""",
+        "sample only audible local output",
+    )
+    service = replace_once(
+        service,
+        "                    lastPositionSeconds = player.currentPosition / 1000\n",
+        "                    localSampling = true\n"
+        "                    if (remoteSampling) {\n"
+        "                        remoteSampling = false\n"
+        "                        ListeningRecorder.onStopped()\n"
+        "                    }\n"
+        "                    lastPositionSeconds = player.currentPosition / 1000\n",
+        "close remote sample segment before resuming local audio",
+    )
+    service = replace_once(
+        service,
+        "                } else if (speakers.active) {\n",
+        "                } else if (localSampling) {\n"
+        "                    // Muting, pausing, buffering or losing the local output route\n"
+        "                    // closes the current sample gap before listening can resume.\n"
+        "                    localSampling = false\n"
+        "                    ListeningRecorder.onStopped()\n"
+        "                } else if (speakers.active) {\n",
+        "stop audible sample accounting on local silence",
+    )
+    service = replace_once(
+        service,
+        "                    val playingRemotely = speakers.isPlaying\n"
+        "                    if (playingRemotely) {\n",
+        "                    val playingRemotely = speakers.isPlaying &&\n"
+        "                        ListeningRecorder.shouldRecordAudiblePlayback(\n"
+        "                            isPlaying = true,\n"
+        "                            outputVolume = speakers.deviceVolume / 100f,\n"
+        "                        )\n"
+        "                    if (playingRemotely) {\n",
+        "gate remote speaker mute using receiver volume",
+    )
+    service_path.write_text(service, encoding="utf-8")
 
     replay_path = root / "app/src/main/java/com/music/bitchord/ui/replay/ReplayScreen.kt"
     replay = replay_path.read_text(encoding="utf-8")
@@ -266,6 +351,32 @@ def patch_recap_branding(root: Path) -> None:
         "recap poster brand measurement",
     )
     poster_path.write_text(poster, encoding="utf-8")
+
+    stories_path = root / "app/src/main/java/com/music/bitchord/ui/replay/ReplayStories.kt"
+    stories = stories_path.read_text(encoding="utf-8")
+    stories = replace_once(
+        stories,
+        '                text = "BitChord",',
+        '                text = "Hybrid Music",',
+        "Replay story header wordmark",
+    )
+    stories_path.write_text(stories, encoding="utf-8")
+
+    share_path = root / "app/src/main/java/com/music/bitchord/ui/replay/ReplayShareSheet.kt"
+    share = share_path.read_text(encoding="utf-8")
+    share = replace_once(
+        share,
+        'prefix: String = "bitchord-replay",',
+        'prefix: String = "hybrid-music-replay",',
+        "Replay export filename branding",
+    )
+    share = replace_once(
+        share,
+        '"${Environment.DIRECTORY_PICTURES}/BitChord",',
+        '"${Environment.DIRECTORY_PICTURES}/Hybrid Music",',
+        "Replay export folder branding",
+    )
+    share_path.write_text(share, encoding="utf-8")
 
     lyrics_path = root / "app/src/main/java/com/music/bitchord/ui/player/LyricsShareCard.kt"
     lyrics = lyrics_path.read_text(encoding="utf-8")

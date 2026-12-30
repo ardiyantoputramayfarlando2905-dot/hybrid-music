@@ -76,7 +76,7 @@ def patch_float_output(root: Path) -> None:
      *   if requested and actively advertised by the route's AudioDeviceInfo encodings.
 """,
         """     * - Built-in phone routes may attempt requested Float32 and rely on the configured
-     *   AudioTrack result; Vivo V23e model V2116 conservatively falls back to packed PCM24/16.
+     *   AudioTrack result; Vivo V23e model V2116 conservatively falls back to PCM16.
      * - External routes use advertised capabilities, with authoritative high-bit Bluetooth
      *   telemetry retained for codecs that do not publish PCM_FLOAT device profiles.
 """,
@@ -400,18 +400,47 @@ def patch_float_output(root: Path) -> None:
 """,
         "phone Float32 request remains enabled in Bluetooth codec test",
     )
+    policy_tests = replace_once(
+        policy_tests,
+        "fun bluetoothHiResCodecEnablesFloatRegardlessOfRequestedMode()",
+        "fun bluetoothHiResCodecDoesNotOverridePcm16Preference()",
+        "name Bluetooth PCM16 preference regression",
+    )
+    policy_tests = replace_once(
+        policy_tests,
+        """        assertTrue(
+            AudioOutputPolicy.shouldUseFloatOutput(
+                OutputPcmMode.PCM_16,
+                routeKind = AudioRouting.Kind.BLUETOOTH,
+                advertisesPcmFloat = false,
+                bluetoothCodecBitDepth = 24,
+            ),
+        )
+""",
+        """        assertFalse(
+            AudioOutputPolicy.shouldUseFloatOutput(
+                OutputPcmMode.PCM_16,
+                routeKind = AudioRouting.Kind.BLUETOOTH,
+                advertisesPcmFloat = false,
+                bluetoothCodecBitDepth = 24,
+            ),
+        )
+""",
+        "Bluetooth telemetry must not override explicit PCM16 selection",
+    )
     policy_test_path.write_text(policy_tests, encoding="utf-8")
 
     negotiator_tests = test_path.read_text(encoding="utf-8")
-    negotiator_tests = replace_once(
-        negotiator_tests,
-        """    @Test
+    if "explicitPcm24RequestFallsBackWhenOnlySharedSinkAdvertisesPackedPcm24()" not in negotiator_tests:
+        negotiator_tests = replace_once(
+            negotiator_tests,
+            """    @Test
     fun pcm16RequestedOnHighResolutionSourceStrictlyHonorsPcm16Preference() {
 """,
         """    @Test
-    fun explicitPcm24RequestUsesAdvertisedPackedOutputEvenForPcm16Source() {
+    fun explicitPcm24RequestFallsBackWhenOnlySharedSinkAdvertisesPackedPcm24() {
         val result = OutputNegotiator.negotiate(
-            source = flac96kHz24BitSource.copy(bitDepth = 16),
+            source = flac96kHz24BitSource,
             decoderName = "c2.android.flac.decoder",
             sampleRateHz = 96000,
             channelCount = 2,
@@ -422,8 +451,8 @@ def patch_float_output(root: Path) -> None:
             requestedMode = OutputPcmMode.PCM_24,
         )
 
-        assertEquals(PcmEncoding.PCM_24BIT_PACKED, result.output.encoding)
-        assertEquals(FallbackReason.NONE, result.output.fallbackReason)
+        assertEquals(PcmEncoding.PCM_16BIT, result.output.encoding)
+        assertEquals(FallbackReason.ROUTE_LIMITATION, result.output.fallbackReason)
     }
 
     @Test
@@ -442,16 +471,16 @@ def patch_audio_route_precision_truth(root: Path) -> None:
         policy,
         "        if (routeKind == AudioRouting.Kind.BLUETOOTH &&\n",
         "    }\n\n    /** Samsung's vendor FLAC decoder",
-        """        // An authoritative high-bit-depth Bluetooth codec needs float PCM
-        // upstream even when AudioDeviceInfo omits the A2DP codec's wire format.
+        """        if (requestedMode != OutputPcmMode.FLOAT_32) return false
+        // Authoritative high-bit-depth Bluetooth telemetry is a route capability,
+        // but it must not silently override the user's selected PCM16/PCM24 mode.
         if (routeKind == AudioRouting.Kind.BLUETOOTH && (bluetoothCodecBitDepth ?: 0) > 16) {
             return true
         }
-        if (requestedMode == OutputPcmMode.PCM_16) return false
         if (routeKind == AudioRouting.Kind.PHONE && isVivoV23e(deviceModel, deviceManufacturer)) {
             return false
         }
-        // The phone mixer is attempted only when higher precision was requested;
+        // The phone mixer is attempted only for an explicit Float32 selection;
         // the AudioTrack configure result remains the authority.
         return routeKind == AudioRouting.Kind.PHONE || advertisesPcmFloat
 """,
@@ -464,9 +493,9 @@ def patch_audio_route_precision_truth(root: Path) -> None:
  * result remains authoritative and drives any fallback.
 """,
         """ * The active AudioTrack configuration confirms the shared output format.
- * The V2116 phone route retains its PCM16 safety cap. Authoritative high-bit-depth
- * Bluetooth codec telemetry may request Float32 upstream; ordinary external
- * routes require an advertised Float32 profile.
+ * The V2116 phone route retains its PCM16 safety cap. Packed PCM24 and
+ * integer PCM32 are reserved for an opened exclusive USB route; standard
+ * Media3 output negotiates only Float32 or PCM16.
 """,
         "document route-specific Float32 negotiation and measurement",
     )
@@ -474,24 +503,58 @@ def patch_audio_route_precision_truth(root: Path) -> None:
 
     negotiator_path = root / "app/src/main/java/com/music/bitchord/playback/audio/OutputNegotiator.kt"
     negotiator = negotiator_path.read_text(encoding="utf-8")
+
+    negotiator = replace_once(
+        negotiator,
+        """            val fallbackReason = if (requestedMode == OutputPcmMode.FLOAT_32) {
+                FallbackReason.ROUTE_LIMITATION
+            } else {
+                FallbackReason.NONE
+            }
+""",
+        """            val fallbackReason = if (requestedMode != OutputPcmMode.PCM_16) {
+                FallbackReason.ROUTE_LIMITATION
+            } else {
+                FallbackReason.NONE
+            }
+""",
+        "report PCM24 speaker output as PCM16 route fallback",
+    )
+    negotiator = replace_once(
+        negotiator,
+        " * - External routes evaluate Float32, 24-bit packed, and 16-bit based on runtime direct profiles & advertised encodings.\n",
+        " * - The normal Media3 sink negotiates explicitly requested Float32 or PCM16 only.\n"
+        " * - Packed PCM24 and integer PCM32 belong exclusively to a USB bit-perfect sink that opened that format.\n",
+        "document shared sink and exclusive USB format boundary",
+    )
     negotiator = replace_once(
         negotiator,
         "        val advertisesPcm24 = advertisedEncodings.contains(AudioFormat.ENCODING_PCM_24BIT_PACKED)\n",
         "        val advertisesPcm24 = advertisedEncodings.contains(AudioFormat.ENCODING_PCM_24BIT_PACKED)\n"
+        "        val isSourceHighRes = (source.bitDepth ?: 16) > 16\n"
         "        val btCodecBitDepth = bluetoothTelemetry?.takeIf { it.isConnected && it.isAuthoritative }?.bitDepth\n",
-        "read authoritative Bluetooth codec precision before choosing a sink",
+        "keep source-resolution and authoritative Bluetooth metadata in selectBestOutput scope",
     )
     negotiator = replace_once(
         negotiator,
         """if (requestedMode == OutputPcmMode.FLOAT_32 && directSupport.supportsFloat && delegateSupportsFloat &&
             !(routeKind == AudioRouting.Kind.PHONE && AudioOutputPolicy.isVivoV23e())
         ) {""",
-        """if ((requestedMode != OutputPcmMode.PCM_16 ||
-            routeKind == AudioRouting.Kind.BLUETOOTH && (btCodecBitDepth ?: 0) > 16) &&
+        """if (requestedMode == OutputPcmMode.FLOAT_32 &&
             directSupport.supportsFloat && delegateSupportsFloat &&
             !(routeKind == AudioRouting.Kind.PHONE && AudioOutputPolicy.isVivoV23e())
         ) {""",
         "allow verified direct Float32 when PCM24 or a high-bit Bluetooth codec is selected",
+    )
+    negotiator = replace_region(
+        negotiator,
+        "        // Priority 3B: Direct PCM24\n",
+        "        // Priority 3C: Direct PCM16\n",
+        """        // The standard Media3 sink does not select packed PCM24 from direct
+        // AudioTrack profiles. Packed PCM24 and integer PCM32 are handled only
+        // by the separate exclusive USB BitPerfectRoutingSink.
+""",
+        "keep packed PCM24 exclusive to the bit-perfect USB sink",
     )
     negotiator = replace_once(
         negotiator,
@@ -499,12 +562,15 @@ def patch_audio_route_precision_truth(root: Path) -> None:
         """        // Prefer a Float32 sink that can be opened over a direct PCM16
         // fallback. Device profiles alone are not proof: delegateSupportsFloat
         // comes from the active route policy and AudioTrack confirms the result.
-        val canUseFloat = AudioOutputPolicy.shouldUseFloatOutput(
-            requestedMode,
-            routeKind,
-            advertisesFloat,
-            bluetoothCodecBitDepth = btCodecBitDepth,
-        ) && delegateSupportsFloat
+        // Bluetooth codec telemetry describes route capability; it must never
+        // promote a user-selected PCM16/PCM24 mode to Float32.
+        val canUseFloat = requestedMode == OutputPcmMode.FLOAT_32 &&
+            AudioOutputPolicy.shouldUseFloatOutput(
+                requestedMode,
+                routeKind,
+                advertisesFloat,
+                bluetoothCodecBitDepth = btCodecBitDepth,
+            ) && delegateSupportsFloat
         if (canUseFloat) {
             return OutputDescriptor(
                 transport = TransportType.AUDIO_TRACK,
@@ -528,6 +594,13 @@ def patch_audio_route_precision_truth(root: Path) -> None:
         "        // Check 24-bit advertised:\n",
         "        // Float32 was evaluated above, before the direct PCM16 fallback.\n\n",
         "avoid selecting a lower-precision shared or direct fallback before Float32",
+    )
+    negotiator = replace_region(
+        negotiator,
+        "        // Check 24-bit advertised:\n",
+        "        // 4. 16-bit PCM Fallback\n",
+        "        // Shared Media3 output never selects packed PCM24 from static route advertisements.\n\n",
+        "remove shared non-exclusive PCM24 path",
     )
     negotiator_path.write_text(negotiator, encoding="utf-8")
 
@@ -561,14 +634,14 @@ def patch_audio_route_precision_truth(root: Path) -> None:
     # integer PCM32 are reserved for the separate verified bit-perfect USB path.
     tests_path = root / "app/src/test/java/com/music/bitchord/playback/AudioOutputPolicyTest.kt"
     tests = tests_path.read_text(encoding="utf-8")
-    if "pcm24RequestUsesFloatWhenThePhoneMixerCanOpenIt" not in tests:
+    if "pcm24RequestDoesNotSelectSharedFloat" not in tests:
         closing = tests.rfind("\n}")
         if closing < 0:
             raise SystemExit("AudioOutputPolicyTest: class closing brace not found")
         additions = """
     @Test
-    fun pcm24RequestUsesFloatWhenThePhoneMixerCanOpenIt() {
-        assertTrue(
+    fun pcm24RequestDoesNotSelectSharedFloat() {
+        assertFalse(
             AudioOutputPolicy.shouldUseFloatOutput(
                 OutputPcmMode.PCM_24,
                 routeKind = AudioRouting.Kind.PHONE,
@@ -589,8 +662,8 @@ def patch_audio_route_precision_truth(root: Path) -> None:
     }
 
     @Test
-    fun pcm24BluetoothRequestUsesAuthoritativeHighBitCodec() {
-        assertTrue(
+    fun pcm24BluetoothRequestDoesNotSelectFloat() {
+        assertFalse(
             AudioOutputPolicy.shouldUseFloatOutput(
                 OutputPcmMode.PCM_24,
                 routeKind = AudioRouting.Kind.BLUETOOTH,
@@ -613,13 +686,93 @@ def patch_audio_route_precision_truth(root: Path) -> None:
 
     negotiator_tests_path = root / "app/src/test/java/com/music/bitchord/playback/audio/OutputNegotiatorTest.kt"
     tests = negotiator_tests_path.read_text(encoding="utf-8")
-    if "phonePcm24RequestPrefersFloatOverAnAvailablePcm16DirectTrack" not in tests:
+    tests = replace_once(
+        tests,
+        "fun bluetoothHiResCodecNegotiatesFloatWithoutAdvertisedFloat()",
+        "fun bluetoothHiResCodecRespectsExplicitPcm16Preference()",
+        "Bluetooth telemetry respects explicit PCM16 preference",
+    )
+    bluetooth_test_start = tests.index("fun bluetoothHiResCodecRespectsExplicitPcm16Preference()")
+    bluetooth_test_end = tests.index("\n    @Test", bluetooth_test_start)
+    bluetooth_test = tests[bluetooth_test_start:bluetooth_test_end]
+    bluetooth_test = replace_once(
+        bluetooth_test,
+        """        assertEquals(PcmEncoding.PCM_FLOAT, result.output.encoding)
+        assertEquals(FallbackReason.NONE, result.output.fallbackReason)
+""",
+        """        assertEquals(PcmEncoding.PCM_16BIT, result.output.encoding)
+        assertEquals(FallbackReason.USER_PREFERENCE, result.output.fallbackReason)
+""",
+        "Bluetooth explicit PCM16 request regression",
+    )
+    no_float_sink_start = bluetooth_test.index("val noFloatSink =")
+    no_float_sink_test = bluetooth_test[no_float_sink_start:]
+    no_float_sink_test = replace_once(
+        no_float_sink_test,
+        "requestedMode = OutputPcmMode.PCM_16,",
+        "requestedMode = OutputPcmMode.FLOAT_32,",
+        "Bluetooth missing Float32 sink fallback case",
+    )
+    no_float_sink_test = replace_once(
+        no_float_sink_test,
+        "assertEquals(PcmEncoding.PCM_16BIT, noFloatSink.output.encoding)",
+        "assertEquals(PcmEncoding.PCM_16BIT, noFloatSink.output.encoding)\n"
+        "        assertEquals(FallbackReason.ROUTE_LIMITATION, noFloatSink.output.fallbackReason)",
+        "Bluetooth Float32 fallback reason",
+    )
+    bluetooth_test = bluetooth_test[:no_float_sink_start] + no_float_sink_test
+    tests = tests[:bluetooth_test_start] + bluetooth_test + tests[bluetooth_test_end:]
+    tests = replace_once(
+        tests,
+        "fun directPcm24SelectedWhenDirectAudioExposesPcm24Only()",
+        "fun directPcm24ProfileDoesNotSelectPackedPcm24OnMedia3Sink()",
+        "rename direct PCM24 advertisement regression",
+    )
+    tests = replace_once(
+        tests,
+        """        assertEquals(TransportType.AUDIO_TRACK_DIRECT, result.output.transport)
+        assertEquals(PcmEncoding.PCM_24BIT_PACKED, result.output.encoding)
+        assertTrue(result.output.isDirect)
+        assertEquals(FallbackReason.ROUTE_LIMITATION, result.output.fallbackReason)
+        assertTrue(result.isSampleRatePreserved)
+    }
+
+    @Test
+    fun externalRouteAdvertisedPcm24SelectedWhenSourceIsHighRes()""",
+        """        assertEquals(TransportType.AUDIO_TRACK_DIRECT, result.output.transport)
+        assertEquals(PcmEncoding.PCM_16BIT, result.output.encoding)
+        assertTrue(result.output.isDirect)
+        assertEquals(FallbackReason.ROUTE_LIMITATION, result.output.fallbackReason)
+        assertTrue(result.isSampleRatePreserved)
+    }
+
+    @Test
+    fun externalRouteAdvertisedPcm24SelectedWhenSourceIsHighRes()""",
+        "expect direct PCM16 fallback when packed PCM24 is not exclusive",
+    )
+    tests = replace_once(
+        tests,
+        "fun externalRouteAdvertisedPcm24SelectedWhenSourceIsHighRes()",
+        "fun externalRouteAdvertisementDoesNotClaimNonExclusivePcm24()",
+        "rename shared route PCM24 advertisement regression",
+    )
+    external_test_start = tests.index("fun externalRouteAdvertisementDoesNotClaimNonExclusivePcm24()")
+    external_test_end = tests.index("fun pcm16RequestedOnHighResolutionSourceStrictlyHonorsPcm16Preference()", external_test_start)
+    external_test = tests[external_test_start:external_test_end]
+    external_test = replace_once(
+        external_test,
+        "assertEquals(PcmEncoding.PCM_24BIT_PACKED, result.output.encoding)",
+        "assertEquals(PcmEncoding.PCM_16BIT, result.output.encoding)",
+        "assert shared PCM16 fallback when packed PCM24 is only advertised",
+    )
+    tests = tests[:external_test_start] + external_test + tests[external_test_end:]
+    if "phonePcm24RequestFallsBackInsteadOfClaimingUnsupportedPcm24()" not in tests:
         closing = tests.rfind("\n}")
         if closing < 0:
             raise SystemExit("OutputNegotiatorTest: class closing brace not found")
         additions = """
     @Test
-    fun phonePcm24RequestPrefersFloatOverAnAvailablePcm16DirectTrack() {
+    fun phonePcm24RequestFallsBackInsteadOfClaimingUnsupportedPcm24() {
         val directSupport = DirectAudioProbe.DirectSupport(
             isDirectSupported = true,
             isOffloadSupported = false,
@@ -642,9 +795,8 @@ def patch_audio_route_precision_truth(root: Path) -> None:
             delegateSupportsFloat = true,
             delegateSupportsPcm24 = false,
         )
-        assertEquals(PcmEncoding.PCM_FLOAT, result.output.encoding)
-        assertFalse(result.output.isDirect)
-        assertEquals(FallbackReason.NONE, result.output.fallbackReason)
+        assertEquals(PcmEncoding.PCM_16BIT, result.output.encoding)
+        assertEquals(FallbackReason.ROUTE_LIMITATION, result.output.fallbackReason)
     }
 
     @Test
@@ -666,6 +818,25 @@ def patch_audio_route_precision_truth(root: Path) -> None:
 """
         tests = tests[:closing] + additions + tests[closing:]
     negotiator_tests_path.write_text(tests, encoding="utf-8")
+
+    # The ordinary OutputNegotiator controls the Media3 sink, not the separate
+    # exclusive USB BitPerfectRoutingSink. Legacy direct-route regression tests
+    # must not treat a direct profile advertisement as exclusive PCM24 output.
+    direct_streaming_tests_path = root / "app/src/test/java/com/music/bitchord/playback/audio/DirectAudioStreamingRegressionTest.kt"
+    direct_streaming_tests = direct_streaming_tests_path.read_text(encoding="utf-8")
+    direct_streaming_tests = replace_exact(
+        direct_streaming_tests,
+        "assertEquals(PcmEncoding.PCM_24BIT_PACKED, result.output.encoding)",
+        "assertEquals(PcmEncoding.PCM_16BIT, result.output.encoding)",
+        5,
+        "normal direct AudioTrack PCM24 profile fallback regressions",
+    )
+    direct_streaming_tests_path.write_text(direct_streaming_tests, encoding="utf-8")
+
+    precision_test_template = Path(__file__).resolve().parents[1] / "integration/templates/OutputRoutePrecisionTest.kt"
+    precision_test_target = root / "app/src/test/java/com/music/bitchord/playback/audio/OutputRoutePrecisionTest.kt"
+    precision_test_target.parent.mkdir(parents=True, exist_ok=True)
+    precision_test_target.write_text(precision_test_template.read_text(encoding="utf-8"), encoding="utf-8")
 
 
 def patch_output_status_accuracy(root: Path) -> None:
@@ -733,7 +904,7 @@ def patch_output_status_accuracy(root: Path) -> None:
         val isFloat = encoding == AudioFormat.ENCODING_PCM_FLOAT
         val precisionFallback = when (previous.requestedPcmMode) {
             OutputPcmMode.FLOAT_32 -> !isFloat
-            OutputPcmMode.PCM_24 -> encoding == AudioFormat.ENCODING_PCM_16BIT
+            OutputPcmMode.PCM_24 -> encoding != AudioFormat.ENCODING_PCM_24BIT_PACKED
             OutputPcmMode.PCM_16 -> false
         }
         val baseSnapshot = previous.copy(
@@ -771,29 +942,31 @@ def patch_output_status_accuracy(root: Path) -> None:
         status,
         """        null -> if (snapshot.precisionFallback) "16-bit fallback" else snapshot.requestedPcmMode.label
 """,
-        """        AudioFormat.ENCODING_PCM_24BIT_PACKED ->
-            if (snapshot.precisionFallback) "24-bit PCM fallback" else "24-bit PCM"
-        AudioFormat.ENCODING_PCM_FLOAT ->
-            if (snapshot.precisionFallback) "32-bit float fallback" else "32-bit float"
-        null -> if (snapshot.precisionFallback) "Output fallback" else when (snapshot.requestedPcmMode) {
+        """        null -> if (snapshot.precisionFallback) "Output fallback" else when (snapshot.requestedPcmMode) {
             OutputPcmMode.FLOAT_32 -> "32-bit float requested; actual output not confirmed"
             OutputPcmMode.PCM_24 -> "24-bit PCM requested; actual output not confirmed"
             OutputPcmMode.PCM_16 -> "16-bit PCM requested; actual output not confirmed"
         }
 """,
-        "report lower precision without mislabeling a successful sink as failure",
+        "retain not-confirmed only while active sink encoding is unknown",
     )
     status = replace_once(
         status,
-        """        AudioFormat.ENCODING_PCM_24BIT_PACKED -> "24-bit PCM"
+        """        AudioFormat.ENCODING_PCM_FLOAT -> "32-bit float"
+        AudioFormat.ENCODING_PCM_24BIT_PACKED -> "24-bit PCM"
         AudioFormat.ENCODING_PCM_32BIT -> "32-bit PCM"
+        AudioFormat.ENCODING_PCM_16BIT -> if (snapshot.precisionFallback) "16-bit fallback" else "16-bit PCM"
 """,
-        """        AudioFormat.ENCODING_PCM_24BIT_PACKED ->
+        """        AudioFormat.ENCODING_PCM_FLOAT ->
+            if (snapshot.precisionFallback) "32-bit float fallback" else "32-bit float"
+        AudioFormat.ENCODING_PCM_24BIT_PACKED ->
             if (snapshot.precisionFallback) "24-bit PCM fallback" else "24-bit PCM"
         AudioFormat.ENCODING_PCM_32BIT ->
             if (snapshot.precisionFallback) "32-bit integer PCM fallback" else "32-bit integer PCM"
+        AudioFormat.ENCODING_PCM_16BIT ->
+            if (snapshot.precisionFallback) "16-bit PCM fallback" else "16-bit PCM"
 """,
-        "show fallback when measured packed/integer precision is below the selected mode",
+        "label the measured active encoding and its fallback accurately",
     )
     status_path.write_text(status, encoding="utf-8")
 
@@ -809,6 +982,11 @@ def patch_output_status_accuracy(root: Path) -> None:
         "show measured output rate instead of first supported device rate",
     )
     settings_path.write_text(settings, encoding="utf-8")
+
+    status_test_template = Path(__file__).resolve().parents[1] / "integration/templates/AudioOutputStatusTest.kt"
+    status_test_target = root / "app/src/test/java/com/music/bitchord/playback/AudioOutputStatusTest.kt"
+    status_test_target.parent.mkdir(parents=True, exist_ok=True)
+    status_test_target.write_text(status_test_template.read_text(encoding="utf-8"), encoding="utf-8")
 
 
 def append_strings(path: Path, entries: list[tuple[str, str]]) -> None:
@@ -2739,6 +2917,184 @@ def patch_search_navigation(root: Path) -> None:
             append_strings(strings, id_entries if locale_dir.name == "values-id" else entries)
 
 
+
+def patch_search_field_motion(root: Path) -> None:
+    search_path = root / "sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/components/SearchField.kt"
+    search = search_path.read_text(encoding="utf-8")
+    search = replace_once(
+        search,
+        "val LocalSearchFieldOnSurface = staticCompositionLocalOf { false }\n",
+        "val LocalSearchFieldOnSurface = staticCompositionLocalOf { false }\n"
+        "val LocalSearchFieldReduceMotion = staticCompositionLocalOf { false }\n",
+        "shared SearchField reduced-motion local",
+    )
+    search = replace_once(
+        search,
+        "import com.music.bitchord.sharedui.resources.*\n",
+        "import com.music.bitchord.sharedui.resources.*\n"
+        "import androidx.compose.animation.animateContentSize\n"
+        "import androidx.compose.animation.core.animateFloatAsState\n"
+        "import androidx.compose.animation.core.spring\n"
+        "import androidx.compose.animation.core.snap\n",
+        "SearchField motion imports without scope-bound AnimatedVisibility",
+    )
+    search = replace_once(
+        search,
+        "import androidx.compose.foundation.clickable\n",
+        "import androidx.compose.foundation.clickable\n"
+        "import androidx.compose.foundation.interaction.MutableInteractionSource\n"
+        "import androidx.compose.foundation.interaction.collectIsPressedAsState\n",
+        "SearchField press interaction imports",
+    )
+    search = replace_once(
+        search,
+        "import androidx.compose.ui.draw.clip\n",
+        "import androidx.compose.ui.draw.clip\n"
+        "import androidx.compose.ui.graphics.graphicsLayer\n",
+        "SearchField press and alpha graphics layer",
+    )
+    search = replace_once(
+        search,
+        "    val keyboardController = LocalSoftwareKeyboardController.current\n",
+        """    val keyboardController = LocalSoftwareKeyboardController.current
+    val reduceMotion = LocalSearchFieldReduceMotion.current
+    val searchInteraction = remember { MutableInteractionSource() }
+    val clearInteraction = remember { MutableInteractionSource() }
+    val searchPressed = searchInteraction.collectIsPressedAsState()
+    val clearPressed = clearInteraction.collectIsPressedAsState()
+    val searchScale = animateFloatAsState(
+        targetValue = if (searchPressed.value) 0.90f else 1f,
+        animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.56f, stiffness = 720f),
+        label = "searchPressScale",
+    ).value
+    val clearScale = animateFloatAsState(
+        targetValue = if (clearPressed.value) 0.90f else 1f,
+        animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.56f, stiffness = 720f),
+        label = "clearSearchPressScale",
+    ).value
+    val placeholderAlpha = animateFloatAsState(
+        targetValue = if (query.isEmpty()) 1f else 0f,
+        animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.82f, stiffness = 540f),
+        label = "searchPlaceholderAlpha",
+    ).value
+    val clearAlpha = animateFloatAsState(
+        targetValue = if (query.isNotEmpty()) 1f else 0f,
+        animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.82f, stiffness = 540f),
+        label = "clearSearchAlpha",
+    ).value
+""",
+        "SearchField spring press and fade state",
+    )
+    search = replace_once(
+        search,
+        "        modifier = modifier\n            .fillMaxWidth()\n",
+        """        modifier = modifier
+            .animateContentSize(animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.82f, stiffness = 540f))
+            .fillMaxWidth()
+""",
+        "animate SearchField size changes",
+    )
+    search = replace_once(
+        search,
+        "                .size(32.dp)\n                .clip(CircleShape)\n                .clickable(enabled = query.isNotBlank(), onClick = submit)\n",
+        """                .size(32.dp)
+                .graphicsLayer {
+                    scaleX = searchScale
+                    scaleY = searchScale
+                }
+                .clip(CircleShape)
+                .clickable(
+                    interactionSource = searchInteraction,
+                    indication = null,
+                    enabled = query.isNotBlank(),
+                    onClick = submit,
+                )
+""",
+        "add spring squash to magnifier button",
+    )
+    search = replace_once(
+        search,
+        """            if (query.isEmpty()) {
+                Text(
+                    text = placeholder,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+""",
+        """            Text(
+                text = placeholder,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.graphicsLayer { alpha = placeholderAlpha },
+""",
+        "fade placeholder without scope-bound AnimatedVisibility",
+    )
+    search = replace_once(
+        search,
+        """        if (query.isNotEmpty()) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .clickable {
+""",
+        """        Box(
+            modifier = Modifier
+                .animateContentSize(animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.82f, stiffness = 540f))
+                .size(if (query.isNotEmpty()) 28.dp else 0.dp)
+                .graphicsLayer {
+                    alpha = clearAlpha
+                    scaleX = clearScale
+                    scaleY = clearScale
+                }
+                .clip(CircleShape)
+                .clickable(
+                    interactionSource = clearInteraction,
+                    indication = null,
+                    enabled = query.isNotEmpty(),
+                ) {
+""",
+        "animate clear affordance with alpha and size without AnimatedVisibility",
+    )
+    search = replace_once(
+        search,
+        "                )\n            }\n            BasicTextField(\n",
+        "                )\n            BasicTextField(\n",
+        "remove placeholder conditional wrapper after switching to alpha",
+    )
+    search = replace_once(
+        search,
+        "\n        }\n    }\n}",
+        "\n    }\n}",
+        "remove clear action conditional wrapper after switching to zero-size alpha",
+    )
+    search_path.write_text(search, encoding="utf-8")
+
+    activity_path = root / "app/src/main/java/com/music/bitchord/MainActivity.kt"
+    activity = activity_path.read_text(encoding="utf-8")
+    activity = replace_once(
+        activity,
+        "import com.music.bitchord.ui.components.LocalLiquidGlassEnabled\n",
+        "import com.music.bitchord.ui.components.LocalLiquidGlassEnabled\n"
+        "import com.music.bitchord.ui.components.LocalSearchFieldReduceMotion\n",
+        "MainActivity reduced-motion local import",
+    )
+    activity = replace_once(
+        activity,
+        "            val liquidGlassEnabled by AppSettings.liquidGlass.collectAsStateWithLifecycle()\n",
+        "            val liquidGlassEnabled by AppSettings.liquidGlass.collectAsStateWithLifecycle()\n"
+        "            val reduceSearchMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()\n",
+        "observe existing reduce-animation preference at app root",
+    )
+    activity = replace_once(
+        activity,
+        "                    LocalLiquidGlassEnabled provides liquidGlassEnabled,\n",
+        "                    LocalLiquidGlassEnabled provides liquidGlassEnabled,\n"
+        "                    LocalSearchFieldReduceMotion provides reduceSearchMotion,\n",
+        "provide reduced-motion preference to SearchField",
+    )
+    activity_path.write_text(activity, encoding="utf-8")
+
+
 def main() -> int:
     if len(sys.argv) != 2:
         raise SystemExit(f"usage: {sys.argv[0]} <prepared BitChord checkout>")
@@ -2757,6 +3113,7 @@ def main() -> int:
     patch_two_minute_listening_milestone(root)
     patch_equalizer_basic_pro(root)
     patch_search_navigation(root)
+    patch_search_field_motion(root)
     update_channel_patcher = Path(__file__).with_name("apply_hybrid_music_update_channels.py")
     if not update_channel_patcher.is_file():
         raise SystemExit(f"Hybrid Music update-channel patch is missing: {update_channel_patcher}")
