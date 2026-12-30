@@ -256,7 +256,7 @@ def patch_daily_streak(root: Path) -> None:
                         systemOutputAudible,
                     )
                 ) {
-"""
+""",
         "sample only audible local output",
     )
     service = replace_once(
