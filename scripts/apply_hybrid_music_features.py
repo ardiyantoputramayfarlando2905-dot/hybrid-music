@@ -530,8 +530,9 @@ def patch_audio_route_precision_truth(root: Path) -> None:
         negotiator,
         "        val advertisesPcm24 = advertisedEncodings.contains(AudioFormat.ENCODING_PCM_24BIT_PACKED)\n",
         "        val advertisesPcm24 = advertisedEncodings.contains(AudioFormat.ENCODING_PCM_24BIT_PACKED)\n"
+        "        val isSourceHighRes = (source.bitDepth ?: 16) > 16\n"
         "        val btCodecBitDepth = bluetoothTelemetry?.takeIf { it.isConnected && it.isAuthoritative }?.bitDepth\n",
-        "read authoritative Bluetooth codec precision before choosing a sink",
+        "keep source-resolution and authoritative Bluetooth metadata in selectBestOutput scope",
     )
     negotiator = replace_once(
         negotiator,
