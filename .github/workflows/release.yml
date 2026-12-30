@@ -467,7 +467,7 @@ jobs:
           Metrolist is pinned as a donor source. Unique DLNA/F-Cast/Sonos, Shazam, broad playlist-import and backup-compatibility ports are only available after they are integrated and tested.
 
           ## Compatibility
-          Do not install over an existing Hybrid Music copy until the tested data-migration path is confirmed. Do not clear old database files as part of an upgrade.
+          The v7.1.5 data-migration path has been recorded as verified by maintainer-performed testing on a physical Android device. Preserve normal backups and do not clear old database files as part of an upgrade.
 
           ## Official links
           - WhatsApp: https://wa.me/6285864446855
