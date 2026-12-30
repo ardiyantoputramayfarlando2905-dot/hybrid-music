@@ -664,26 +664,83 @@ def patch_audio_route_precision_truth(root: Path) -> None:
     tests = negotiator_tests_path.read_text(encoding="utf-8")
     tests = replace_once(
         tests,
-        "fun phonePcm24RequestPrefersFloatOverAnAvailablePcm16DirectTrack()",
-        "fun phonePcm24RequestFallsBackInsteadOfClaimingUnsupportedPcm24()",
-        "rename phone PCM24 test to assert measured fallback",
+        "fun directPcm24SelectedWhenDirectAudioExposesPcm24Only()",
+        "fun directPcm24ProfileDoesNotSelectPackedPcm24OnMedia3Sink()",
+        "rename direct PCM24 advertisement regression",
     )
     tests = replace_once(
         tests,
-        """        assertEquals(PcmEncoding.PCM_FLOAT, result.output.encoding)
-        assertFalse(result.output.isDirect)
-        assertEquals(FallbackReason.NONE, result.output.fallbackReason)
+        """        assertEquals(TransportType.AUDIO_TRACK_DIRECT, result.output.transport)
+        assertEquals(PcmEncoding.PCM_24BIT_PACKED, result.output.encoding)
+        assertTrue(result.output.isDirect)
+        assertEquals(FallbackReason.ROUTE_LIMITATION, result.output.fallbackReason)
+        assertTrue(result.isSampleRatePreserved)
     }
 
     @Test
-    fun explicitPcm16OnPhoneDoesNotPromoteToFloat()""",
-        """        assertEquals(PcmEncoding.PCM_16BIT, result.output.encoding)
+    fun externalRouteAdvertisedPcm24SelectedWhenSourceIsHighRes()""",
+        """        assertEquals(TransportType.AUDIO_TRACK_DIRECT, result.output.transport)
+        assertEquals(PcmEncoding.PCM_16BIT, result.output.encoding)
+        assertTrue(result.output.isDirect)
+        assertEquals(FallbackReason.ROUTE_LIMITATION, result.output.fallbackReason)
+        assertTrue(result.isSampleRatePreserved)
+    }
+
+    @Test
+    fun externalRouteAdvertisedPcm24SelectedWhenSourceIsHighRes()""",
+        "expect direct PCM16 fallback when packed PCM24 is not exclusive",
+    )
+    tests = replace_once(
+        tests,
+        "fun externalRouteAdvertisedPcm24SelectedWhenSourceIsHighRes()",
+        "fun externalRouteAdvertisementDoesNotClaimNonExclusivePcm24()",
+        "rename shared route PCM24 advertisement regression",
+    )
+    tests = replace_once(
+        tests,
+        """        assertEquals(TransportType.AUDIO_TRACK, result.output.transport)
+        assertEquals(PcmEncoding.PCM_24BIT_PACKED, result.output.encoding)
         assertEquals(FallbackReason.ROUTE_LIMITATION, result.output.fallbackReason)
     }
 
     @Test
-    fun explicitPcm16OnPhoneDoesNotPromoteToFloat()""",
-        "expect PCM16 fallback when phone cannot open PCM24",
+    fun pcm16RequestedOnHighResolutionSourceStrictlyHonorsPcm16Preference()""",
+        """        assertEquals(TransportType.AUDIO_TRACK, result.output.transport)
+        assertEquals(PcmEncoding.PCM_16BIT, result.output.encoding)
+        assertEquals(FallbackReason.ROUTE_LIMITATION, result.output.fallbackReason)
+    }
+
+    @Test
+    fun pcm16RequestedOnHighResolutionSourceStrictlyHonorsPcm16Preference()""",
+        "expect shared PCM16 fallback when packed PCM24 is only advertised",
+    )
+    tests = replace_once(
+        tests,
+        """    @Test
+    fun pcm16RequestedOnHighResolutionSourceStrictlyHonorsPcm16Preference() {
+""",
+        """    @Test
+    fun explicitPcm24RequestFallsBackWhenOnlySharedSinkAdvertisesPackedPcm24() {
+        val result = OutputNegotiator.negotiate(
+            source = flac96kHz24BitSource,
+            decoderName = "c2.android.flac.decoder",
+            sampleRateHz = 96000,
+            channelCount = 2,
+            routeKind = AudioRouting.Kind.WIRED,
+            deviceName = "PCM24 wired output",
+            advertisedEncodings = listOf(AudioFormat.ENCODING_PCM_16BIT, AudioFormat.ENCODING_PCM_24BIT_PACKED),
+            advertisedSampleRates = listOf(96000),
+            requestedMode = OutputPcmMode.PCM_24,
+        )
+
+        assertEquals(PcmEncoding.PCM_16BIT, result.output.encoding)
+        assertEquals(FallbackReason.ROUTE_LIMITATION, result.output.fallbackReason)
+    }
+
+    @Test
+    fun pcm16RequestedOnHighResolutionSourceStrictlyHonorsPcm16Preference() {
+""",
+        "explicit PCM24 output negotiation test",
     )
     if "phonePcm24RequestFallsBackInsteadOfClaimingUnsupportedPcm24()" not in tests:
         closing = tests.rfind("\n}")
