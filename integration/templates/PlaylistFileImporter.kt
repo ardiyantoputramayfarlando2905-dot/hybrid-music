@@ -19,7 +19,7 @@ object PlaylistFileImporter {
             else -> throw IllegalArgumentException("Unsupported playlist file. Choose a CSV, M3U or M3U8 file.")
         }
         require(tracks.isNotEmpty()) { "The playlist file contains no readable tracks." }
-        require(tracks.size <= MAX_TRACKS) { "The playlist contains too many tracks (maximum \${MAX_TRACKS})." }
+        require(tracks.size <= MAX_TRACKS) { "The playlist contains too many tracks (maximum ${MAX_TRACKS})." }
         return tracks
     }
 
