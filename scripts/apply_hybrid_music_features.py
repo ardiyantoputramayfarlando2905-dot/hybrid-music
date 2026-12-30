@@ -502,6 +502,23 @@ def patch_audio_route_precision_truth(root: Path) -> None:
 
     negotiator_path = root / "app/src/main/java/com/music/bitchord/playback/audio/OutputNegotiator.kt"
     negotiator = negotiator_path.read_text(encoding="utf-8")
+
+    negotiator = replace_once(
+        negotiator,
+        """            val fallbackReason = if (requestedMode == OutputPcmMode.FLOAT_32) {
+                FallbackReason.ROUTE_LIMITATION
+            } else {
+                FallbackReason.NONE
+            }
+""",
+        """            val fallbackReason = if (requestedMode != OutputPcmMode.PCM_16) {
+                FallbackReason.ROUTE_LIMITATION
+            } else {
+                FallbackReason.NONE
+            }
+""",
+        "report PCM24 speaker output as PCM16 route fallback",
+    )
     negotiator = replace_once(
         negotiator,
         " * - External routes evaluate Float32, 24-bit packed, and 16-bit based on runtime direct profiles & advertised encodings.\n",
