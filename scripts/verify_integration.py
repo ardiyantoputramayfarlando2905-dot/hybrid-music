@@ -378,6 +378,7 @@ def main() -> int:
     require(
         "pausedOrBufferingPlaybackDoesNotCount" in audible_tests
         and "mutedOutputDoesNotCount" in audible_tests
+        and "systemMutedOutputDoesNotCount" in audible_tests
         and "invalidVolumeDoesNotCount" in audible_tests,
         "audible-only daily streak sampling regressions must be covered",
     )
