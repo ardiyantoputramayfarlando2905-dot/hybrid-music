@@ -248,14 +248,15 @@ def patch_daily_streak(root: Path) -> None:
     service = replace_once(
         service,
         "                if (player != null && player.isPlaying) {\n",
-        "                val systemOutputAudible = getSystemService(android.media.AudioManager::class.java)
+        """                val systemOutputAudible = getSystemService(android.media.AudioManager::class.java)
                     ?.let { it.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) > 0 } ?: true
                 if (player != null && ListeningRecorder.shouldRecordAudiblePlayback(
                         player.isPlaying,
                         player.volume,
                         systemOutputAudible,
                     )
-                ) {\n",
+                ) {
+"""
         "sample only audible local output",
     )
     service = replace_once(
