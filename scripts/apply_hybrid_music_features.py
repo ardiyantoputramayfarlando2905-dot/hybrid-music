@@ -400,6 +400,30 @@ def patch_float_output(root: Path) -> None:
 """,
         "phone Float32 request remains enabled in Bluetooth codec test",
     )
+    policy_tests = replace_once(
+        policy_tests,
+        """    fun bluetoothHiResCodecEnablesFloatRegardlessOfRequestedMode() {
+        assertTrue(
+            AudioOutputPolicy.shouldUseFloatOutput(
+                OutputPcmMode.PCM_16,
+                routeKind = AudioRouting.Kind.BLUETOOTH,
+                advertisesPcmFloat = false,
+                bluetoothCodecBitDepth = 24,
+            ),
+        )
+""",
+        """    fun bluetoothHiResCodecDoesNotOverridePcm16Preference() {
+        assertFalse(
+            AudioOutputPolicy.shouldUseFloatOutput(
+                OutputPcmMode.PCM_16,
+                routeKind = AudioRouting.Kind.BLUETOOTH,
+                advertisesPcmFloat = false,
+                bluetoothCodecBitDepth = 24,
+            ),
+        )
+""",
+        "Bluetooth route telemetry must not override explicit PCM16",
+    )
     policy_test_path.write_text(policy_tests, encoding="utf-8")
 
     negotiator_tests = test_path.read_text(encoding="utf-8")
@@ -409,9 +433,9 @@ def patch_float_output(root: Path) -> None:
     fun pcm16RequestedOnHighResolutionSourceStrictlyHonorsPcm16Preference() {
 """,
         """    @Test
-    fun explicitPcm24RequestUsesAdvertisedPackedOutputEvenForPcm16Source() {
+    fun explicitPcm24RequestFallsBackWhenOnlySharedSinkAdvertisesPackedPcm24() {
         val result = OutputNegotiator.negotiate(
-            source = flac96kHz24BitSource.copy(bitDepth = 16),
+            source = flac96kHz24BitSource,
             decoderName = "c2.android.flac.decoder",
             sampleRateHz = 96000,
             channelCount = 2,
@@ -422,8 +446,8 @@ def patch_float_output(root: Path) -> None:
             requestedMode = OutputPcmMode.PCM_24,
         )
 
-        assertEquals(PcmEncoding.PCM_24BIT_PACKED, result.output.encoding)
-        assertEquals(FallbackReason.NONE, result.output.fallbackReason)
+        assertEquals(PcmEncoding.PCM_16BIT, result.output.encoding)
+        assertEquals(FallbackReason.ROUTE_LIMITATION, result.output.fallbackReason)
     }
 
     @Test
