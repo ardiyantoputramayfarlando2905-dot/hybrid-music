@@ -424,6 +424,34 @@ def patch_float_output(root: Path) -> None:
 """,
         "Bluetooth route telemetry must not override explicit PCM16",
     )
+    policy_tests = replace_once(
+        policy_tests,
+        "fun bluetoothHiResCodecEnablesFloatRegardlessOfRequestedMode()",
+        "fun bluetoothHiResCodecDoesNotOverridePcm16Preference()",
+        "name Bluetooth PCM16 preference regression",
+    )
+    policy_tests = replace_once(
+        policy_tests,
+        """        assertTrue(
+            AudioOutputPolicy.shouldUseFloatOutput(
+                OutputPcmMode.PCM_16,
+                routeKind = AudioRouting.Kind.BLUETOOTH,
+                advertisesPcmFloat = false,
+                bluetoothCodecBitDepth = 24,
+            ),
+        )
+""",
+        """        assertFalse(
+            AudioOutputPolicy.shouldUseFloatOutput(
+                OutputPcmMode.PCM_16,
+                routeKind = AudioRouting.Kind.BLUETOOTH,
+                advertisesPcmFloat = false,
+                bluetoothCodecBitDepth = 24,
+            ),
+        )
+""",
+        "Bluetooth telemetry must not override explicit PCM16 selection",
+    )
     policy_test_path.write_text(policy_tests, encoding="utf-8")
 
     negotiator_tests = test_path.read_text(encoding="utf-8")
