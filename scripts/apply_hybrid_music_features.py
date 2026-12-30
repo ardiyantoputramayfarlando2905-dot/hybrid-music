@@ -76,7 +76,7 @@ def patch_float_output(root: Path) -> None:
      *   if requested and actively advertised by the route's AudioDeviceInfo encodings.
 """,
         """     * - Built-in phone routes may attempt requested Float32 and rely on the configured
-     *   AudioTrack result; Vivo V23e model V2116 conservatively falls back to packed PCM24/16.
+     *   AudioTrack result; Vivo V23e model V2116 conservatively falls back to PCM16.
      * - External routes use advertised capabilities, with authoritative high-bit Bluetooth
      *   telemetry retained for codecs that do not publish PCM_FLOAT device profiles.
 """,
@@ -502,6 +502,13 @@ def patch_audio_route_precision_truth(root: Path) -> None:
 
     negotiator_path = root / "app/src/main/java/com/music/bitchord/playback/audio/OutputNegotiator.kt"
     negotiator = negotiator_path.read_text(encoding="utf-8")
+    negotiator = replace_once(
+        negotiator,
+        " * - External routes evaluate Float32, 24-bit packed, and 16-bit based on runtime direct profiles & advertised encodings.\n",
+        " * - The normal Media3 sink negotiates explicitly requested Float32 or PCM16 only.\n"
+        " * - Packed PCM24 and integer PCM32 belong exclusively to a USB bit-perfect sink that opened that format.\n",
+        "document shared sink and exclusive USB format boundary",
+    )
     negotiator = replace_once(
         negotiator,
         "        val advertisesPcm24 = advertisedEncodings.contains(AudioFormat.ENCODING_PCM_24BIT_PACKED)\n",
