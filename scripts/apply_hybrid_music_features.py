@@ -554,7 +554,6 @@ def patch_audio_route_precision_truth(root: Path) -> None:
         // Packed PCM24 is permitted only when the selected USB route has a
         // probed direct profile and the delegate can configure that format.
         // Wired/Bluetooth/shared Media3 paths never infer PCM24 from a profile.
-        val isSourceHighRes = (source.bitDepth ?: 16) > 16
         if (
             routeKind == AudioRouting.Kind.USB &&
             requestedMode != OutputPcmMode.PCM_16 &&
