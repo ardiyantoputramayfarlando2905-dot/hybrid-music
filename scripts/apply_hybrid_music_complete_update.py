@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import shutil
 import sys
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
 
@@ -22,27 +21,6 @@ def copy_template(root: Path, template_name: str, relative_target: str) -> None:
     target = root / relative_target
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(template, target)
-
-
-def append_strings(path: Path, entries: list[tuple[str, str]]) -> None:
-    xml = path.read_text(encoding="utf-8")
-    missing = [
-        (key, value)
-        for key, value in entries
-        if f'<string name="{key}"' not in xml
-    ]
-    if not missing:
-        return
-    anchor = '<string name="app_name">'
-    if xml.count(anchor) != 1:
-        raise SystemExit(f"{path}: expected one app_name resource anchor")
-    block = "\n".join(
-        f'    <string name="{key}">{value}</string>'
-        for key, value in missing
-    )
-    xml = xml.replace(anchor, anchor + "\n" + block, 1)
-    ET.fromstring(xml)
-    path.write_text(xml, encoding="utf-8")
 
 
 def patch_playlist_file_import(root: Path) -> None:
@@ -100,7 +78,11 @@ def patch_playlist_file_import(root: Path) -> None:
         if (uri != null && !working) {
             working = true
             failed = false
-            status = context.getString(R.string.playlist_file_reading)
+            status = if (context.resources.configuration.locale.language == "id") {
+                "Membaca file playlist…"
+            } else {
+                "Reading playlist file…"
+            }
             val effectiveLanguage = if (selectedLanguage == "Manual / Other") {
                 customLanguageInput.trim().ifBlank { null }
             } else {
@@ -152,7 +134,7 @@ def patch_playlist_file_import(root: Path) -> None:
         source,
         "                PillTextField(\n                    value = link,\n",
         """                Text(
-                    text = stringResource(R.string.playlist_import_file),
+                    text = stringResource(R.string.choose_file),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
@@ -170,23 +152,6 @@ def patch_playlist_file_import(root: Path) -> None:
         "playlist file import action",
     )
     path.write_text(source, encoding="utf-8")
-
-    entries = [
-        ("playlist_import_file", "Import a CSV or M3U playlist file"),
-        ("playlist_file_reading", "Reading playlist file…"),
-    ]
-    resources = root / "app/src/main/res"
-    for locale_name, locale_entries in (
-        ("values", entries),
-        ("values-id", [
-            ("playlist_import_file", "Impor playlist CSV atau M3U"),
-            ("playlist_file_reading", "Membaca file playlist…"),
-        ]),
-    ):
-        strings = resources / locale_name / "strings.xml"
-        if strings.is_file():
-            append_strings(strings, locale_entries)
-
 
 def patch_daily_streak(root: Path) -> None:
     copy_template(
@@ -284,21 +249,6 @@ def patch_daily_streak(root: Path) -> None:
         "Replay daily streak card placement",
     )
     replay_path.write_text(replay, encoding="utf-8")
-
-    entries = [
-        ("daily_streak_current", "%1$d-day streak"),
-        ("daily_streak_best", "Best %1$d"),
-    ]
-    id_entries = [
-        ("daily_streak_current", "Streak %1$d hari"),
-        ("daily_streak_best", "Terbaik %1$d"),
-    ]
-    resources = root / "app/src/main/res"
-    for locale_dir in [resources / "values", resources / "values-id"]:
-        strings = locale_dir / "strings.xml"
-        if strings.is_file():
-            append_strings(strings, id_entries if locale_dir.name == "values-id" else entries)
-
 
 def patch_recap_branding(root: Path) -> None:
     poster_path = root / "app/src/main/java/com/music/bitchord/ui/replay/ReplayPoster.kt"
