@@ -3026,6 +3026,18 @@ def patch_search_field_motion(root: Path) -> None:
 """,
         "animate clear affordance with alpha and size without AnimatedVisibility",
     )
+    search = replace_once(
+        search,
+        "                )\\n            }\\n            BasicTextField(\\n",
+        "                )\\n            BasicTextField(\\n",
+        "remove placeholder conditional wrapper after switching to alpha",
+    )
+    search = replace_once(
+        search,
+        "\\n        }\\n    }\\n}",
+        "\\n    }\\n}",
+        "remove clear action conditional wrapper after switching to zero-size alpha",
+    )
     search_path.write_text(search, encoding="utf-8")
 
     activity_path = root / "app/src/main/java/com/music/bitchord/MainActivity.kt"
