@@ -1,26 +1,42 @@
 # Candidate testing status
 
-The current branch targets Hybrid Music `7.1.3` / versionCode `165`. The last published release verified from GitHub is `v7.1.2` / versionCode `164`.
+The latest public release verified from GitHub is **v7.1.4 / versionCode 166**. This branch targets the next candidate, **v7.1.5 / versionCode 167**. It is not published, and its release gates remain pending.
 
-## Checks available in this repository
+## Checks required for the candidate
 
-- Source architecture and integration audit:
+- Source architecture/integration audit:
   `python3 scripts/verify_integration.py --bitchord-dir upstream/bitchord --metrolist-dir upstream/metrolist`
 - Prepare the pinned BitChord checkout and generate Hybrid Music patches:
   `python3 scripts/prepare_bitchord_base.py upstream/bitchord`
-- The baseline GitHub workflow runs source audit, shared JVM tests, app unit tests and production APK assembly.
-- The release workflow checks package ID, version name/code, signing certificate, APK integrity/alignment and release assets.
+- Run shared JVM and Android unit tests through the baseline GitHub Actions workflow.
+- Build the production APK and verify the application ID, versionName/versionCode, APK alignment, signature and SHA-256.
+- Verify the permanent signing certificate against the latest public release. A baseline artifact signed with a temporary CI key is not an installable upgrade for users of the permanent release key.
+- Install the exact candidate on physical Android hardware and test existing data migration before any public publishing gate is opened.
 
-## What's New tests
+## Regression coverage added or extended
 
-`integration/templates/WhatsNewReleaseNotesTest.kt` is copied into the generated Android app test source set. It covers release metadata parsing, published fields, draft filtering and malformed tags. The source patcher also reports whether it added the automatic upgrade prompt and About history UI.
+- `DailyListeningStreakTest.kt`: yesterday grace period, missed-day reset, longest run, future-day exclusion, Sunday-first calendar, and the 59,999/60,000 ms daily threshold boundary.
+- `ListeningRecorderAudibleTest.kt`: paused/buffering playback, zero or near-zero app volume, valid audible volume and non-finite volume.
+- `OutputRoutePrecisionTest.kt`: ordinary shared USB/wired sinks must not claim packed PCM24 based only on a route advertisement; explicitly requested Float32 must negotiate to a Float32 sink when available.
+- `AudioOutputStatusTest.kt`: a measured Float32 AudioTrack is shown as a fallback when PCM24 was requested; an unmeasured route remains “not confirmed”.
+- Existing lyrics regression tests continue to cover automatic script direction and provider-assigned duet lanes.
 
-## New playlist and streak tests
+The complete-update patch uses the existing monthly `ListeningStats` buckets and `ListeningRecorder` sampler. It does not add a second database or playback service. Local paused, buffering or app-muted playback does not advance the daily streak sampler. Android system master-volume behavior and remote output audibility still require on-device verification.
 
-The complete-update patch copies PlaylistFileImporterTest.kt and DailyListeningStreakTest.kt into the Android unit-test source set. The parser tests cover quoted CSV fields, semicolon-delimited CSV, M3U #EXTINF metadata, plain M3U entries, ordering and invalid/empty files. The streak tests cover the yesterday grace period, resets after a missed day, the longest run and future-date exclusion. The Replay streak reads the existing daily listening totals and counts a day after at least one minute of audible playback.
+The lock-screen and main player use the same shared lyric panel and playhead. Source audit can verify the shared route and synchronization callbacks, but visual parity for highlight timing, scrolling, RTL and duet cases must be checked on a physical Android device.
+
+## Audio output reporting rules
+
+The normal Media3 output negotiation is limited to Float32 and PCM16. Packed PCM24 and integer PCM32 must not be selected from a static `AudioDeviceInfo` profile; they belong only to the exclusive USB path after its transport has opened that exact encoding. The actual active AudioTrack/USB sink callback is authoritative. If there is no callback yet, the UI must say that actual output is not confirmed. If the callback reports a lower precision than requested, the UI must report a fallback and its reason.
+
+The Vivo V23e 4G V2116 built-in-speaker guard is retained. The source test does not replace speaker, Bluetooth, wired and USB DAC physical-route testing.
+
+## UI and motion validation
+
+BitChord Standard remains the default, and the existing BitChord Glass mode is retained with its device-capability fallback. The upstream base already contains spring-based tab transitions, drag navigation, player press/skip motion and origin-aware menus. The requested full global Liquid Glass and expanded interaction set is not represented as complete in this candidate's feature ledger.
 
 ## Current results and limits
 
-The source audit and patch generation can be run locally. This session has not completed the Android Gradle build, generated app unit tests, APK signing/verification, PackageInstaller flow or physical-device checks. Accordingly, source generation is not proof of build success or runtime behavior. The PR's GitHub Actions run must pass the pinned-source audit, shared tests, app unit tests and production build before its generated Kotlin changes can be considered build-verified.
+The v7.1.5 candidate has not yet completed its own GitHub Actions checks, production APK build, permanent-key signature verification, physical installation, upgrade/data-migration test or hardware audio-route checks. The v7.1.4 published release's previous green checks do not validate this branch.
 
-The Floating Island, expanded Lyrics Story Creator layouts/ratios/backgrounds, animated Music Poster studio, Apple Music and YouTube Music playlist-link import, global Liquid Glass treatment and elastic navigation enhancement are not implemented in this branch. The upstream lyrics share sheet already supports still-image and synchronized MP4 sharing; this PR does not claim to add that existing capability. Physical Android testing is still required for the finished APK, overlay permissions when added in a later change, audio routes and device-specific behavior.
+No Stable release is created by this branch. The release workflow defaults to candidate mode and still requires the exact candidate to pass the tests above. Physical device validation must be recorded independently from CI; an automated build cannot attest that the Vivo V23e, USB DAC or other device routes have been tested.
