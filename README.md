@@ -2,7 +2,7 @@
 
 **Hybrid Music** is an Android music player whose primary application foundation is **BitChord**. Metrolist is retained as a pinned source of selected features that can be adapted without introducing a second app shell or playback stack.
 
-> **Current public release: v7.1.2 (versionCode 164).** The v7.1.3 candidate (versionCode 165) has maintainer-confirmed physical Android installation, normal operation, and upgrade/data-migration verification dated 2026-12-30, with no bugs reported. The final source revision still must pass its GitHub Actions source audit, Android tests/build, signing and APK integrity checks before a public v7.1.3 release.
+> **Current public release: v7.1.4 (versionCode 166).** The next planned candidate is **v7.1.5 (versionCode 167)**. Its source changes are under review; the candidate has not yet passed CI, permanent-signing verification, physical installation, or upgrade/data-migration checks. The v7.1.3 device-test attestation does not apply to this new candidate.
 
 ## Primary foundation
 
@@ -33,11 +33,11 @@ These donor items remain **not yet integrated** until a source-level port, depen
 
 The BitChord base already includes playback, lyrics, local music, downloads, queue management, crossfade, equalizer, casting, backup, AutoMix, bit-perfect USB output, lossless-source modules, karaoke/vocal processing and DSD playback. Their runtime and device compatibility must still be tested in the Hybrid Music package. A source file existing upstream is not proof of correct behavior on every device.
 
-Hybrid Music's output selector offers 16-bit PCM, packed 24-bit PCM and 32-bit float. Output negotiation uses active direct profiles and route capabilities, with a clear PCM16 fallback when a device cannot open the requested format. The Vivo V23e (V2116) uses a conservative non-float phone-output path; actual device testing remains part of release validation. Hybrid Volume is available both in Settings and the player's overflow menu.
+Hybrid Music offers 16-bit PCM, packed 24-bit PCM and 32-bit-float choices. The standard Media3 path is limited to Float32 (only when explicitly selected) or PCM16; packed PCM24 and integer PCM32 are reserved for the separate exclusive USB path, after the DAC transport actually opens the requested format. Status is based on the active sink callback: an unknown encoding remains “not confirmed”, and a lower actual encoding is shown as a fallback. Vivo V23e V2116 retains its built-in speaker safety guard. Route-specific behavior still requires physical-device tests.
 
-When Search is kept as a bottom tab, its position can be adjusted among the navigation tabs without moving it to the top bar. Lock-screen lyrics reuse the shared synchronized lyric panel and highlight behavior, with a refined text gutter.
+When Search is kept as a bottom tab, its position can be adjusted among the navigation tabs without moving it to the top bar. The lock screen reuses the same timed lyric panel and playhead state as the in-app player; active-line highlighting, scrolling, lyric offset and seek targets share the same source rather than creating a second renderer.
 
-The shared lyric panel offers saved left, center and right alignment choices in both the player and lock-screen lyrics; duet lyrics preserve their automatic left/right voice lanes. An animated two-minute listening milestone appears after 120 seconds of audible playback and remains on the same track through pauses, without changing the existing play-count rules.
+Single-voice lyric alignment follows script direction automatically, while duet voices retain the provider-assigned lanes. An animated two-minute listening milestone remains based on accumulated playback time and does not change the existing play-count rules.
 
 Music playback retains BitChord's existing addon, opt-in JioSaavn and YouTube Music source integrations and their quality negotiation. No additional unverified provider or duplicate resolver is introduced; availability and delivered quality remain subject to the upstream services and device/network conditions.
 
@@ -68,15 +68,15 @@ The updater also provides a version-aware What's New panel after an app upgrade 
 
 ## Feature status for the current candidate
 
-The What's New integration remains partial until its generated Android source passes build and unit validation. This branch adds CSV/M3U playlist-file import, a daily listening streak derived from persisted audible-listening totals, a seven-day Replay grid and Hybrid Music branding on Replay/lyrics share artwork. These additions still require the CI build and unit tests to pass. The Floating Island, the expanded three-layout/four-ratio Lyrics Story Creator, Animated Music Poster, Apple Music/YouTube Music playlist-link import and global Liquid Glass/navigation enhancements are not implemented in this branch. Existing BitChord Glass, lock-screen lyric rendering and swipe navigation are retained. See [the feature ledger](docs/INTEGRATION.md) for precise status and release gates.
+The What's New integration remains partial until its generated Android source passes build and unit validation. This candidate extends the existing persisted listening totals with a current/best daily streak and a Sunday-first activity calendar covering about five to six weeks. A day qualifies at 60 seconds, the existing yesterday grace period remains, and the same ListeningStats monthly buckets stay authoritative. Local paused/buffering playback and app-muted volume are excluded from its sampler. It also updates Replay story header, poster, export destination and lyrics share-card branding. These source changes still require CI and device verification. The Floating Island, the expanded three-layout/four-ratio Lyrics Story Creator, Animated Music Poster, Apple Music/YouTube Music playlist-link import and global Liquid Glass/navigation enhancements are not implemented in this branch. Existing BitChord Glass, lock-screen lyric rendering and swipe navigation are retained. See [the feature ledger](docs/INTEGRATION.md) for precise status and release gates.
 
 ## Build and release
 
 GitHub Actions checks the exact pinned BitChord and Metrolist source revisions, prepares BitChord as Hybrid Music, runs Android unit tests and builds signed production APK candidates. Baseline artifacts use a temporary CI key and **cannot update an installation signed with the permanent release key**.
 
-The manual release workflow verifies the permanent keystore certificate against the latest published APK and checks that the new versionCode is higher. The maintainer-confirmed data-migration gate is recorded for v7.1.3; public publishing still requires the current pinned-source audit, Android unit tests, production build, APK identity/signature checks, and explicit publish-mode confirmation.
+The manual release workflow verifies the permanent keystore certificate against the latest published APK and checks that the new versionCode is higher. The v7.1.3 migration attestation does not carry forward to v7.1.5. The next candidate's migration gate remains false until that exact signed candidate has been installed and checked on physical hardware. Public publishing still requires the current source audit, Android tests, production build, APK identity/signature checks and explicit publish-mode confirmation.
 
-JavaScript-based GitHub Actions are pinned to Node.js 24-compatible revisions. The migration verification is recorded for v7.1.3 based on maintainer confirmation. Public publication remains blocked until the automated build and release-integrity checks pass.
+JavaScript-based GitHub Actions are pinned to Node.js 24-compatible revisions. The current candidate's device/migration verification remains pending. Public publication is not enabled by this branch; it must wait for CI, permanent signing and real-device validation.
 
 ## License
 
