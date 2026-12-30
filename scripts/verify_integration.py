@@ -275,6 +275,17 @@ def main() -> int:
         "PCM24 test insertion must be idempotent",
     )
     require(
+        "The standard Media3 sink does not select packed PCM24 from direct" in feature_patch
+        and "Priority 3B: Exclusive USB direct PCM24" not in feature_patch,
+        "ordinary Media3 output must not select packed PCM24 from direct profiles",
+    )
+    require(
+        "normal direct AudioTrack PCM24 profile fallback regressions" in feature_patch
+        and "bluetoothHiResCodecRespectsExplicitPcm16Preference" in feature_patch
+        and "Bluetooth missing Float32 sink fallback case" in feature_patch,
+        "audio precision regressions must distinguish Media3 fallback from exclusive USB PCM24",
+    )
+    require(
         "effectiveLyricsTextAlignment" not in feature_patch
         and "LyricsTextAlignment.entries" not in feature_patch
         and "lyricsTextAlignment" not in feature_patch,
