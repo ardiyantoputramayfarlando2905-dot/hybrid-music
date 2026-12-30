@@ -2794,6 +2794,129 @@ def patch_search_navigation(root: Path) -> None:
             append_strings(strings, id_entries if locale_dir.name == "values-id" else entries)
 
 
+
+def patch_search_field_motion(root: Path) -> None:
+    search_path = root / "sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/components/SearchField.kt"
+    search = search_path.read_text(encoding="utf-8")
+    search = replace_once(
+        search,
+        "import com.music.bitchord.sharedui.resources.*\\n",
+        "import com.music.bitchord.sharedui.resources.*\\n"
+        "import androidx.compose.animation.AnimatedVisibility\\n"
+        "import androidx.compose.animation.animateContentSize\\n"
+        "import androidx.compose.animation.expandHorizontally\\n"
+        "import androidx.compose.animation.fadeIn\\n"
+        "import androidx.compose.animation.fadeOut\\n"
+        "import androidx.compose.animation.shrinkHorizontally\\n"
+        "import androidx.compose.animation.core.animateFloatAsState\\n"
+        "import androidx.compose.animation.core.spring\\n",
+        "SearchField motion imports",
+    )
+    search = replace_once(
+        search,
+        "import androidx.compose.foundation.clickable\\n",
+        "import androidx.compose.foundation.clickable\\n"
+        "import androidx.compose.foundation.interaction.MutableInteractionSource\\n"
+        "import androidx.compose.foundation.interaction.collectIsPressedAsState\\n",
+        "SearchField press interaction imports",
+    )
+    search = replace_once(
+        search,
+        "import androidx.compose.ui.draw.clip\\n",
+        "import androidx.compose.ui.draw.clip\\n"
+        "import androidx.compose.ui.graphics.graphicsLayer\\n",
+        "SearchField press scale graphics layer",
+    )
+    search = replace_once(
+        search,
+        "    val keyboardController = LocalSoftwareKeyboardController.current\\n",
+        """    val keyboardController = LocalSoftwareKeyboardController.current
+    val searchInteraction = remember { MutableInteractionSource() }
+    val clearInteraction = remember { MutableInteractionSource() }
+    val searchPressed = searchInteraction.collectIsPressedAsState()
+    val clearPressed = clearInteraction.collectIsPressedAsState()
+    val searchScale = animateFloatAsState(
+        targetValue = if (searchPressed.value) 0.90f else 1f,
+        animationSpec = spring(dampingRatio = 0.56f, stiffness = 720f),
+        label = "searchPressScale",
+    ).value
+    val clearScale = animateFloatAsState(
+        targetValue = if (clearPressed.value) 0.90f else 1f,
+        animationSpec = spring(dampingRatio = 0.56f, stiffness = 720f),
+        label = "clearSearchPressScale",
+    ).value
+""",
+        "SearchField spring press state",
+    )
+    search = replace_once(
+        search,
+        "        modifier = modifier\\n            .fillMaxWidth()\\n",
+        """        modifier = modifier
+            .animateContentSize(animationSpec = spring(dampingRatio = 0.82f, stiffness = 540f))
+            .fillMaxWidth()
+""",
+        "animate SearchField size changes",
+    )
+    search = replace_once(
+        search,
+        "                .size(32.dp)\\n                .clip(CircleShape)\\n                .clickable(enabled = query.isNotBlank(), onClick = submit)\\n",
+        """                .size(32.dp)
+                .graphicsLayer {
+                    scaleX = searchScale
+                    scaleY = searchScale
+                }
+                .clip(CircleShape)
+                .clickable(
+                    interactionSource = searchInteraction,
+                    indication = null,
+                    enabled = query.isNotBlank(),
+                    onClick = submit,
+                )
+""",
+        "add spring squash to magnifier button",
+    )
+    search = replace_once(
+        search,
+        "            if (query.isEmpty()) {\\n                Text(\\n",
+        """            AnimatedVisibility(
+                visible = query.isEmpty(),
+                enter = fadeIn(),
+                exit = fadeOut(),
+            ) {
+                Text(
+""",
+        "fade the search placeholder",
+    )
+    search = replace_once(
+        search,
+        "        if (query.isNotEmpty()) {\\n            Box(\\n",
+        """        AnimatedVisibility(
+            visible = query.isNotEmpty(),
+            enter = fadeIn() + expandHorizontally(),
+            exit = shrinkHorizontally() + fadeOut(),
+        ) {
+            Box(
+""",
+        "expand and collapse the clear action",
+    )
+    search = replace_once(
+        search,
+        "                    .size(28.dp)\\n                    .clip(CircleShape)\\n                    .clickable {\\n",
+        """                    .size(28.dp)
+                    .graphicsLayer {
+                        scaleX = clearScale
+                        scaleY = clearScale
+                    }
+                    .clip(CircleShape)
+                    .clickable(
+                        interactionSource = clearInteraction,
+                        indication = null,
+                    ) {
+""",
+        "add spring squash to clear button",
+    )
+    search_path.write_text(search, encoding="utf-8")
+
 def main() -> int:
     if len(sys.argv) != 2:
         raise SystemExit(f"usage: {sys.argv[0]} <prepared BitChord checkout>")
@@ -2812,6 +2935,7 @@ def main() -> int:
     patch_two_minute_listening_milestone(root)
     patch_equalizer_basic_pro(root)
     patch_search_navigation(root)
+    patch_search_field_motion(root)
     update_channel_patcher = Path(__file__).with_name("apply_hybrid_music_update_channels.py")
     if not update_channel_patcher.is_file():
         raise SystemExit(f"Hybrid Music update-channel patch is missing: {update_channel_patcher}")
