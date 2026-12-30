@@ -350,6 +350,7 @@ def main() -> int:
         "integration/templates/DailyListeningStreak.kt",
         "integration/templates/DailyListeningStreakTest.kt",
         "integration/templates/DailyStreakCard.kt",
+        "integration/templates/ListeningRecorderAudibleTest.kt",
     ):
         require((ROOT / template).is_file(), f"complete update template is missing {template}")
     playlist_tests = (
@@ -365,15 +366,54 @@ def main() -> int:
     ).read_text(encoding="utf-8")
     require(
         "keepsYesterdayStreakAliveBeforeTodaysFirstListen" in streak_tests
-        and "resetsAfterMissedDayAndIgnoresFutureDates" in streak_tests,
-        "daily streak boundary regressions must be covered",
+        and "resetsAfterMissedDayAndIgnoresFutureDates" in streak_tests
+        and "calendarIsSundayFirstAndIncludesToday" in streak_tests
+        and "dailyGoalRequiresAtLeastSixtySeconds" in streak_tests,
+        "daily streak boundary, calendar and one-minute threshold regressions must be covered",
+    )
+    audible_tests = (
+        ROOT / "integration/templates/ListeningRecorderAudibleTest.kt"
+    ).read_text(encoding="utf-8")
+    require(
+        "pausedOrBufferingPlaybackDoesNotCount" in audible_tests
+        and "mutedOutputDoesNotCount" in audible_tests
+        and "invalidVolumeDoesNotCount" in audible_tests,
+        "audible-only daily streak sampling regressions must be covered",
+    )
+    precision_tests = (
+        ROOT / "integration/templates/OutputRoutePrecisionTest.kt"
+    ).read_text(encoding="utf-8")
+    require(
+        "normalUsbAudioTrackNeverSelectsPackedPcm24FromDirectProfile" in precision_tests
+        and "normalAudioTrackNeverSelectsPackedPcm24FromSharedRouteAdvertisement" in precision_tests
+        and "explicitFloatRequestUsesOnlyNegotiatedFloatOrTruthfulFallback" in precision_tests,
+        "route precision must distinguish shared format advertisements from an opened sink",
+    )
+    feature_patch = (
+        ROOT / "scripts/apply_hybrid_music_features.py"
+    ).read_text(encoding="utf-8")
+    require(
+        "def patch_audio_route_precision_truth(root: Path)" in feature_patch
+        and "Shared Media3 output never selects packed PCM24" in feature_patch
+        and "OutputRoutePrecisionTest.kt" in feature_patch,
+        "precision patch must reserve PCM24 for exclusive USB and install route regression tests",
+    )
+    complete_patch = (
+        ROOT / "scripts/apply_hybrid_music_complete_update.py"
+    ).read_text(encoding="utf-8")
+    require(
+        "def patch_daily_streak(root: Path)" in complete_patch
+        and "ListeningRecorder.shouldRecordAudiblePlayback" in complete_patch
+        and "DailyStreakCard.kt" in complete_patch
+        and "ReplayStories.kt" in complete_patch,
+        "complete patch must extend the existing audible recorder, streak and Replay branding",
     )
 
     release_workflow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
     for token in (
-        'default: "7.1.3"',
-        "default: 165",
-        "VERSION_CODE < 165",
+        'default: "7.1.5"',
+        "default: 167",
+        "VERSION_CODE < 167",
         "Release date (UTC): $release_date",
         "Release channel: $release_channel",
         "### New Features",
@@ -476,6 +516,24 @@ def main() -> int:
         require(
             'namespace = "com.music.bitchord"' in app_gradle,
             "unexpected BitChord upstream namespace",
+        )
+        lockscreen_lyrics = (
+            base / "sharedUi/src/androidMain/kotlin/com/music/bitchord/ui/player/LockScreenNowPlaying.kt"
+        ).read_text(encoding="utf-8")
+        shared_lyrics = (
+            base / "sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/PlayerLyrics.kt"
+        ).read_text(encoding="utf-8")
+        require(
+            "rememberLyricPlayhead(position)" in lockscreen_lyrics
+            and "LyricsPanel(" in lockscreen_lyrics
+            and "position.advancing" in lockscreen_lyrics
+            and "adjustedLyricsSeekTarget" in lockscreen_lyrics,
+            "lock-screen lyrics must reuse the active playhead, advancing state and shared seek offset",
+        )
+        require(
+            "internal fun LyricsPanel(" in shared_lyrics
+            and "internal fun rememberLyricPlayhead(position: PlaybackPosition)" in shared_lyrics,
+            "main and lock-screen lyrics must share one synchronized panel/playhead implementation",
         )
         require(has_gpl3(base / "LICENSE"), "BitChord upstream license is not GPL-3.0")
 
