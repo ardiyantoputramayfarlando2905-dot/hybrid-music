@@ -723,12 +723,12 @@ def patch_audio_route_precision_truth(root: Path) -> None:
         "Bluetooth telemetry respects explicit PCM16 preference",
     )
     bluetooth_test_start = tests.index("fun bluetoothHiResCodecRespectsExplicitPcm16Preference()")
-    bluetooth_test_end = tests.index("\\n    @Test", bluetooth_test_start)
+    bluetooth_test_end = tests.index("\n    @Test", bluetooth_test_start)
     bluetooth_test = tests[bluetooth_test_start:bluetooth_test_end]
     bluetooth_test = replace_once(
         bluetooth_test,
         "assertEquals(PcmEncoding.PCM_FLOAT, result.output.encoding)",
-        "assertEquals(PcmEncoding.PCM_16BIT, result.output.encoding)\\n"
+        "assertEquals(PcmEncoding.PCM_16BIT, result.output.encoding)\n"
         "        assertEquals(FallbackReason.USER_PREFERENCE, result.output.fallbackReason)",
         "Bluetooth explicit PCM16 request regression",
     )
