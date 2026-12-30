@@ -538,9 +538,9 @@ def patch_audio_route_precision_truth(root: Path) -> None:
     )
     negotiator = replace_region(
         negotiator,
-        "        // Check 24-bit advertised:\\n",
-        "        // 4. 16-bit PCM Fallback\\n",
-        "        // Shared Media3 output never selects packed PCM24 from static route advertisements.\\n\\n",
+        "        // Check 24-bit advertised:\n",
+        "        // 4. 16-bit PCM Fallback\n",
+        "        // Shared Media3 output never selects packed PCM24 from static route advertisements.\n\n",
         "remove shared non-exclusive PCM24 path",
     )
     negotiator_path.write_text(negotiator, encoding="utf-8")
@@ -751,7 +751,7 @@ def patch_output_status_accuracy(root: Path) -> None:
         val isFloat = encoding == AudioFormat.ENCODING_PCM_FLOAT
         val precisionFallback = when (previous.requestedPcmMode) {
             OutputPcmMode.FLOAT_32 -> !isFloat
-            OutputPcmMode.PCM_24 -> encoding == AudioFormat.ENCODING_PCM_16BIT
+            OutputPcmMode.PCM_24 -> encoding != AudioFormat.ENCODING_PCM_24BIT_PACKED
             OutputPcmMode.PCM_16 -> false
         }
         val baseSnapshot = previous.copy(
