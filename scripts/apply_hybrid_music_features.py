@@ -402,30 +402,6 @@ def patch_float_output(root: Path) -> None:
     )
     policy_tests = replace_once(
         policy_tests,
-        """    fun bluetoothHiResCodecEnablesFloatRegardlessOfRequestedMode() {
-        assertTrue(
-            AudioOutputPolicy.shouldUseFloatOutput(
-                OutputPcmMode.PCM_16,
-                routeKind = AudioRouting.Kind.BLUETOOTH,
-                advertisesPcmFloat = false,
-                bluetoothCodecBitDepth = 24,
-            ),
-        )
-""",
-        """    fun bluetoothHiResCodecDoesNotOverridePcm16Preference() {
-        assertFalse(
-            AudioOutputPolicy.shouldUseFloatOutput(
-                OutputPcmMode.PCM_16,
-                routeKind = AudioRouting.Kind.BLUETOOTH,
-                advertisesPcmFloat = false,
-                bluetoothCodecBitDepth = 24,
-            ),
-        )
-""",
-        "Bluetooth route telemetry must not override explicit PCM16",
-    )
-    policy_tests = replace_once(
-        policy_tests,
         "fun bluetoothHiResCodecEnablesFloatRegardlessOfRequestedMode()",
         "fun bluetoothHiResCodecDoesNotOverridePcm16Preference()",
         "name Bluetooth PCM16 preference regression",
