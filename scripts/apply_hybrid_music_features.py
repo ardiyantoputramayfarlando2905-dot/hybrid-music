@@ -550,9 +550,44 @@ def patch_audio_route_precision_truth(root: Path) -> None:
         negotiator,
         "        // Priority 3B: Direct PCM24\n",
         "        // Priority 3C: Direct PCM16\n",
-        "        // Packed PCM24 is not selected by the ordinary Media3 sink.\n"
-        "        // Only an opened exclusive USB path may carry packed PCM24.\n\n",
-        "reserve packed PCM24 for exclusive USB",
+        """        // Priority 3B: Exclusive USB direct PCM24
+        // Packed PCM24 is permitted only when the selected USB route has a
+        // probed direct profile and the delegate can configure that format.
+        // Wired/Bluetooth/shared Media3 paths never infer PCM24 from a profile.
+        val isSourceHighRes = (source.bitDepth ?: 16) > 16
+        if (
+            routeKind == AudioRouting.Kind.USB &&
+            requestedMode != OutputPcmMode.PCM_16 &&
+            isSourceHighRes &&
+            directSupport.supportsPcm24 &&
+            delegateSupportsPcm24
+        ) {
+            val fallbackReason = if (
+                requestedMode == OutputPcmMode.FLOAT_32 && !directSupport.supportsFloat
+            ) {
+                FallbackReason.ROUTE_LIMITATION
+            } else {
+                FallbackReason.NONE
+            }
+            val fallbackDetail = if (fallbackReason != FallbackReason.NONE) {
+                "USB direct route exposes packed 24-bit PCM; Float32 was not available"
+            } else {
+                null
+            }
+            return OutputDescriptor(
+                transport = TransportType.AUDIO_TRACK_DIRECT,
+                encoding = PcmEncoding.PCM_24BIT_PACKED,
+                sampleRateHz = sampleRateHz,
+                channelCount = channelCount,
+                isDirect = true,
+                systemMixerRateHz = null,
+                fallbackReason = fallbackReason,
+                fallbackDetail = fallbackDetail,
+            )
+        }
+
+""",
+        "preserve verified exclusive USB direct PCM24",
     )
     negotiator = replace_once(
         negotiator,
@@ -681,6 +716,23 @@ def patch_audio_route_precision_truth(root: Path) -> None:
 
     negotiator_tests_path = root / "app/src/test/java/com/music/bitchord/playback/audio/OutputNegotiatorTest.kt"
     tests = negotiator_tests_path.read_text(encoding="utf-8")
+    tests = replace_once(
+        tests,
+        "fun bluetoothHiResCodecNegotiatesFloatWithoutAdvertisedFloat()",
+        "fun bluetoothHiResCodecRespectsExplicitPcm16Preference()",
+        "Bluetooth telemetry respects explicit PCM16 preference",
+    )
+    bluetooth_test_start = tests.index("fun bluetoothHiResCodecRespectsExplicitPcm16Preference()")
+    bluetooth_test_end = tests.index("\\n    @Test", bluetooth_test_start)
+    bluetooth_test = tests[bluetooth_test_start:bluetooth_test_end]
+    bluetooth_test = replace_once(
+        bluetooth_test,
+        "assertEquals(PcmEncoding.PCM_FLOAT, result.output.encoding)",
+        "assertEquals(PcmEncoding.PCM_16BIT, result.output.encoding)\\n"
+        "        assertEquals(FallbackReason.USER_PREFERENCE, result.output.fallbackReason)",
+        "Bluetooth explicit PCM16 request regression",
+    )
+    tests = tests[:bluetooth_test_start] + bluetooth_test + tests[bluetooth_test_end:]
     tests = replace_once(
         tests,
         "fun directPcm24SelectedWhenDirectAudioExposesPcm24Only()",
