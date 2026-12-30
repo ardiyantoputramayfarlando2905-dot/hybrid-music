@@ -23,6 +23,17 @@ class ListeningRecorderAudibleTest {
     }
 
     @Test
+    fun systemMutedOutputDoesNotCount() {
+        assertFalse(
+            ListeningRecorder.shouldRecordAudiblePlayback(
+                isPlaying = true,
+                outputVolume = 1f,
+                systemOutputAudible = false,
+            ),
+        )
+    }
+
+    @Test
     fun invalidVolumeDoesNotCount() {
         assertFalse(ListeningRecorder.shouldRecordAudiblePlayback(isPlaying = true, outputVolume = Float.NaN))
     }
