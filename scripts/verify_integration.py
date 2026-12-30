@@ -397,7 +397,9 @@ def main() -> int:
     require(
         "def patch_audio_route_precision_truth(root: Path)" in feature_patch
         and "Shared Media3 output never selects packed PCM24" in feature_patch
-        and "OutputRoutePrecisionTest.kt" in feature_patch,
+        and "OutputRoutePrecisionTest.kt" in feature_patch
+        and "def patch_search_field_motion(root: Path)" in feature_patch
+        and "LocalSearchFieldReduceMotion provides reduceSearchMotion" in feature_patch,
         "precision patch must reserve PCM24 for exclusive USB and install route regression tests",
     )
     complete_patch = (
