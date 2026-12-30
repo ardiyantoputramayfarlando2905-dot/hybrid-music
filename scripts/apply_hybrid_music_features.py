@@ -662,7 +662,30 @@ def patch_audio_route_precision_truth(root: Path) -> None:
 
     negotiator_tests_path = root / "app/src/test/java/com/music/bitchord/playback/audio/OutputNegotiatorTest.kt"
     tests = negotiator_tests_path.read_text(encoding="utf-8")
-    if "phonePcm24RequestPrefersFloatOverAnAvailablePcm16DirectTrack" not in tests:
+    tests = replace_once(
+        tests,
+        "fun phonePcm24RequestPrefersFloatOverAnAvailablePcm16DirectTrack()",
+        "fun phonePcm24RequestFallsBackInsteadOfClaimingUnsupportedPcm24()",
+        "rename phone PCM24 test to assert measured fallback",
+    )
+    tests = replace_once(
+        tests,
+        """        assertEquals(PcmEncoding.PCM_FLOAT, result.output.encoding)
+        assertFalse(result.output.isDirect)
+        assertEquals(FallbackReason.NONE, result.output.fallbackReason)
+    }
+
+    @Test
+    fun explicitPcm16OnPhoneDoesNotPromoteToFloat()""",
+        """        assertEquals(PcmEncoding.PCM_16BIT, result.output.encoding)
+        assertEquals(FallbackReason.ROUTE_LIMITATION, result.output.fallbackReason)
+    }
+
+    @Test
+    fun explicitPcm16OnPhoneDoesNotPromoteToFloat()""",
+        "expect PCM16 fallback when phone cannot open PCM24",
+    )
+    if "phonePcm24RequestFallsBackInsteadOfClaimingUnsupportedPcm24()" not in tests:
         closing = tests.rfind("\n}")
         if closing < 0:
             raise SystemExit("OutputNegotiatorTest: class closing brace not found")
