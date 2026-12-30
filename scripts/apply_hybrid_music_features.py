@@ -627,7 +627,7 @@ def patch_audio_route_precision_truth(root: Path) -> None:
     # integer PCM32 are reserved for the separate verified bit-perfect USB path.
     tests_path = root / "app/src/test/java/com/music/bitchord/playback/AudioOutputPolicyTest.kt"
     tests = tests_path.read_text(encoding="utf-8")
-    if "pcm24RequestUsesFloatWhenThePhoneMixerCanOpenIt" not in tests:
+    if "pcm24RequestDoesNotSelectSharedFloat" not in tests:
         closing = tests.rfind("\n}")
         if closing < 0:
             raise SystemExit("AudioOutputPolicyTest: class closing brace not found")
