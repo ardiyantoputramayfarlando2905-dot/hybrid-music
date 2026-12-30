@@ -318,6 +318,7 @@ def main() -> int:
         "integration/templates/LyricReffNavigator.kt",
         "integration/templates/LyricReffNavigatorTest.kt",
         "integration/templates/AudioOutputStatusTest.kt",
+        "integration/templates/OutputRoutePrecisionTest.kt",
         "integration/templates/LyricsTextAlignmentTest.kt",
         "integration/templates/ListeningRecorderMilestoneTest.kt",
         "integration/templates/SyncedLyricsEditorActivity.kt",
