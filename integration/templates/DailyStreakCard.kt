@@ -20,8 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.stringResource
-import com.music.bitchord.R
 import com.music.bitchord.data.stats.ListeningStreak
 import java.time.format.TextStyle
 import java.util.Locale
@@ -30,6 +28,9 @@ import java.util.Locale
 internal fun DailyStreakCard(streak: ListeningStreak, dark: Boolean) {
     val foreground = if (dark) Color.White else Color.Black
     val active = MaterialTheme.colorScheme.primary
+    val isIndonesian = Locale.getDefault().language == "id"
+    val streakLabel = if (isIndonesian) "hari beruntun" else "day streak"
+    val bestLabel = if (isIndonesian) "Terbaik" else "Best"
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -46,13 +47,13 @@ internal fun DailyStreakCard(streak: ListeningStreak, dark: Boolean) {
                 modifier = Modifier.size(22.dp),
             )
             Text(
-                text = "\${streak.currentDays}  " + "day streak",
+                text = "${streak.currentDays}  $streakLabel",
                 style = MaterialTheme.typography.titleMedium,
                 color = foreground,
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = "Best \${streak.longestDays}",
+                text = "$bestLabel ${streak.longestDays}",
                 style = MaterialTheme.typography.labelMedium,
                 color = foreground.copy(alpha = 0.65f),
             )
