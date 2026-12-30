@@ -962,6 +962,11 @@ def patch_output_status_accuracy(root: Path) -> None:
     )
     settings_path.write_text(settings, encoding="utf-8")
 
+    status_test_template = Path(__file__).resolve().parents[1] / "integration/templates/AudioOutputStatusTest.kt"
+    status_test_target = root / "app/src/test/java/com/music/bitchord/playback/AudioOutputStatusTest.kt"
+    status_test_target.parent.mkdir(parents=True, exist_ok=True)
+    status_test_target.write_text(status_test_template.read_text(encoding="utf-8"), encoding="utf-8")
+
 
 def append_strings(path: Path, entries: list[tuple[str, str]]) -> None:
     xml = path.read_text(encoding="utf-8")
