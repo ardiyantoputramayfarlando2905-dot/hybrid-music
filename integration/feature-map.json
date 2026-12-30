@@ -304,7 +304,7 @@
       "id": "hybrid-lyrics-story-generator",
       "owner": "hybrid",
       "status": "not-implemented",
-      "reason": "The existing synced-lyrics editor is retained, but there is no story template editor, rendering/export pipeline, or image/video output."
+      "reason": "BitChord's existing lyrics share sheet already renders still cards and MP4 clips with synchronized lines. The requested expanded creator—Focus/Lyrics/Player Card layouts, 1:1/4:5/9:16/16:9 ratios, and Glass/Solid/Blur/Gradient controls—has not been integrated."
     },
     {
       "id": "hybrid-animated-music-poster",
@@ -317,7 +317,7 @@
       "owner": "hybrid",
       "status": "partial",
       "implementation": "scripts/apply_hybrid_music_features.py",
-      "reason": "The BitChord base retains Replay, listening history and a two-minute listening milestone, but this request's persistent listening-time aggregates, streak calendar, period recaps, local data management and shareable recap are not implemented."
+      "reason": "Replay and persisted listening history remain the source of truth. This branch adds a daily streak calculation from the same per-day audible-listening totals (one-minute threshold), best/current streak counts and a seven-day Replay grid. Full period recaps, data-management controls and broader shareable recap layouts remain incomplete."
     },
     {
       "id": "hybrid-global-liquid-glass-enhancement",
@@ -330,6 +330,20 @@
       "owner": "hybrid",
       "status": "not-implemented",
       "reason": "Existing BitChord tab swipes and spring transitions are retained, but the requested capsule indicator, elastic stretch/settle, reduced-motion refinements and swipe conflict testing were not added."
+    },
+    {
+      "id": "hybrid-playlist-file-import",
+      "owner": "hybrid",
+      "status": "partial",
+      "implementation": "scripts/apply_hybrid_music_complete_update.py",
+      "reason": "Adds CSV and M3U/M3U8 file selection and parsing, then reuses BitChord's existing track matching and playlist creation flow. Spotify-link import remains upstream; YouTube Music and Apple Music link import are not included yet."
+    },
+    {
+      "id": "hybrid-recap-branding",
+      "owner": "hybrid",
+      "status": "integrated",
+      "implementation": "scripts/apply_hybrid_music_complete_update.py",
+      "reason": "Changes the Replay share poster and lyrics share-card brand text to Hybrid Music without renaming the upstream Kotlin package or changing app identity."
     }
   ]
 }
