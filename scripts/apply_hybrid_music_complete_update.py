@@ -114,7 +114,7 @@ def patch_playlist_file_import(root: Path) -> None:
                     }
                     if (songs.isEmpty()) error(context.getString(R.string.spotify_import_none))
                     val playlistTitle = displayName.substringBeforeLast('.', displayName)
-                        .ifBlank { context.getString(R.string.playlist_import_file) }
+                        .ifBlank { context.getString(R.string.new_playlist) }
                     onImported(playlistTitle, privacy, songs)
                     if (missed.isEmpty()) onDismiss() else unmatched = missed
                 } catch (e: CancellationException) {
