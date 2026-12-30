@@ -2800,16 +2800,26 @@ def patch_search_field_motion(root: Path) -> None:
     search = search_path.read_text(encoding="utf-8")
     search = replace_once(
         search,
+        "val LocalSearchFieldOnSurface = staticCompositionLocalOf { false }\\n",
+        "val LocalSearchFieldOnSurface = staticCompositionLocalOf { false }\\n"
+        "val LocalSearchFieldReduceMotion = staticCompositionLocalOf { false }\\n",
+        "shared SearchField reduced-motion local",
+    )
+    search = replace_once(
+        search,
         "import com.music.bitchord.sharedui.resources.*\\n",
         "import com.music.bitchord.sharedui.resources.*\\n"
         "import androidx.compose.animation.AnimatedVisibility\\n"
+        "import androidx.compose.animation.EnterTransition\\n"
+        "import androidx.compose.animation.ExitTransition\\n"
         "import androidx.compose.animation.animateContentSize\\n"
         "import androidx.compose.animation.expandHorizontally\\n"
         "import androidx.compose.animation.fadeIn\\n"
         "import androidx.compose.animation.fadeOut\\n"
         "import androidx.compose.animation.shrinkHorizontally\\n"
         "import androidx.compose.animation.core.animateFloatAsState\\n"
-        "import androidx.compose.animation.core.spring\\n",
+        "import androidx.compose.animation.core.spring\\n"
+        "import androidx.compose.animation.core.snap\\n",
         "SearchField motion imports",
     )
     search = replace_once(
@@ -2831,18 +2841,19 @@ def patch_search_field_motion(root: Path) -> None:
         search,
         "    val keyboardController = LocalSoftwareKeyboardController.current\\n",
         """    val keyboardController = LocalSoftwareKeyboardController.current
+    val reduceMotion = LocalSearchFieldReduceMotion.current
     val searchInteraction = remember { MutableInteractionSource() }
     val clearInteraction = remember { MutableInteractionSource() }
     val searchPressed = searchInteraction.collectIsPressedAsState()
     val clearPressed = clearInteraction.collectIsPressedAsState()
     val searchScale = animateFloatAsState(
         targetValue = if (searchPressed.value) 0.90f else 1f,
-        animationSpec = spring(dampingRatio = 0.56f, stiffness = 720f),
+        animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.56f, stiffness = 720f),
         label = "searchPressScale",
     ).value
     val clearScale = animateFloatAsState(
         targetValue = if (clearPressed.value) 0.90f else 1f,
-        animationSpec = spring(dampingRatio = 0.56f, stiffness = 720f),
+        animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.56f, stiffness = 720f),
         label = "clearSearchPressScale",
     ).value
 """,
@@ -2852,7 +2863,7 @@ def patch_search_field_motion(root: Path) -> None:
         search,
         "        modifier = modifier\\n            .fillMaxWidth()\\n",
         """        modifier = modifier
-            .animateContentSize(animationSpec = spring(dampingRatio = 0.82f, stiffness = 540f))
+            .animateContentSize(animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.82f, stiffness = 540f))
             .fillMaxWidth()
 """,
         "animate SearchField size changes",
@@ -2880,8 +2891,8 @@ def patch_search_field_motion(root: Path) -> None:
         "            if (query.isEmpty()) {\\n                Text(\\n",
         """            AnimatedVisibility(
                 visible = query.isEmpty(),
-                enter = fadeIn(),
-                exit = fadeOut(),
+                enter = if (reduceMotion) EnterTransition.None else fadeIn(),
+                exit = if (reduceMotion) ExitTransition.None else fadeOut(),
             ) {
                 Text(
 """,
@@ -2892,8 +2903,8 @@ def patch_search_field_motion(root: Path) -> None:
         "        if (query.isNotEmpty()) {\\n            Box(\\n",
         """        AnimatedVisibility(
             visible = query.isNotEmpty(),
-            enter = fadeIn() + expandHorizontally(),
-            exit = shrinkHorizontally() + fadeOut(),
+            enter = if (reduceMotion) EnterTransition.None else fadeIn() + expandHorizontally(),
+            exit = if (reduceMotion) ExitTransition.None else shrinkHorizontally() + fadeOut(),
         ) {
             Box(
 """,
@@ -2916,6 +2927,31 @@ def patch_search_field_motion(root: Path) -> None:
         "add spring squash to clear button",
     )
     search_path.write_text(search, encoding="utf-8")
+
+    activity_path = root / "app/src/main/java/com/music/bitchord/MainActivity.kt"
+    activity = activity_path.read_text(encoding="utf-8")
+    activity = replace_once(
+        activity,
+        "import com.music.bitchord.ui.components.LocalLiquidGlassEnabled\\n",
+        "import com.music.bitchord.ui.components.LocalLiquidGlassEnabled\\n"
+        "import com.music.bitchord.ui.components.LocalSearchFieldReduceMotion\\n",
+        "MainActivity reduced-motion local import",
+    )
+    activity = replace_once(
+        activity,
+        "            val liquidGlassEnabled by AppSettings.liquidGlass.collectAsStateWithLifecycle()\\n",
+        "            val liquidGlassEnabled by AppSettings.liquidGlass.collectAsStateWithLifecycle()\\n"
+        "            val reduceSearchMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()\\n",
+        "observe existing reduce-animation preference at app root",
+    )
+    activity = replace_once(
+        activity,
+        "                    LocalLiquidGlassEnabled provides liquidGlassEnabled,\\n",
+        "                    LocalLiquidGlassEnabled provides liquidGlassEnabled,\\n"
+        "                    LocalSearchFieldReduceMotion provides reduceSearchMotion,\\n",
+        "provide reduced-motion preference to SearchField",
+    )
+    activity_path.write_text(activity, encoding="utf-8")
 
 def main() -> int:
     if len(sys.argv) != 2:
