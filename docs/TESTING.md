@@ -16,7 +16,7 @@ The latest public release verified from GitHub is **v7.1.4 / versionCode 166**. 
 ## Regression coverage added or extended
 
 - `DailyListeningStreakTest.kt`: yesterday grace period, missed-day reset, longest run, future-day exclusion, Sunday-first calendar, and the 59,999/60,000 ms daily threshold boundary.
-- `ListeningRecorderAudibleTest.kt`: paused/buffering playback, zero or near-zero app volume, valid audible volume and non-finite volume.
+- `ListeningRecorderAudibleTest.kt`: paused/buffering playback, zero or near-zero app volume, muted Android media stream, valid audible volume and non-finite volume. Remote sampling also checks the receiver's reported device volume.
 - `OutputRoutePrecisionTest.kt`: ordinary shared USB/wired sinks must not claim packed PCM24 based only on a route advertisement; explicitly requested Float32 must negotiate to a Float32 sink when available.
 - `AudioOutputStatusTest.kt`: a measured Float32 AudioTrack is shown as a fallback when PCM24 was requested; an unmeasured route remains “not confirmed”.
 - Existing lyrics regression tests continue to cover automatic script direction and provider-assigned duet lanes.
