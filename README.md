@@ -64,7 +64,7 @@ APK downloads still require the published SHA-256 digest, matching package ident
 
 The updater reports Android's final PackageInstaller result instead of treating download completion as installation success. The existing app remains installed unless Android completes the replacement successfully; failed installs retain the downloaded APK and surface the installer failure.
 
-The updater also provides a version-aware What's New panel after an app upgrade and a recent release history in About. Release notes are read from the same GitHub Releases feed; unavailable metadata is shown as an explicit fallback. The maintainer has confirmed physical-device testing of the v7.1.3 candidate; automated source audit, unit tests, production build, signing and APK integrity checks must still pass before publication.
+The updater also provides a version-aware What's New panel after an app upgrade and a recent release history in About. Release notes are read from the same GitHub Releases feed; unavailable metadata is shown as an explicit fallback. The maintainer's earlier physical-device test attestation applies to v7.1.3 only, not to this v7.1.5 candidate; automated source audit, unit tests, production build, signing and APK integrity checks must pass before publication.
 
 ## Feature status for the current candidate
 
