@@ -33,7 +33,7 @@ The Vivo V23e 4G V2116 built-in-speaker guard is retained. The source test does 
 
 ## UI and motion validation
 
-BitChord Standard remains the default, and the existing BitChord Glass mode is retained with its device-capability fallback. The upstream base already contains spring-based tab transitions, drag navigation, player press/skip motion and origin-aware menus. The requested full global Liquid Glass and expanded interaction set is not represented as complete in this candidate's feature ledger.
+Verify SearchField magnifier/clear press-squash, placeholder fade, clear-button expand/collapse and the reduced-animation setting. Also verify existing tab pill glide/spring, player motion and origin-aware menus. BitChord Standard remains the default, and the existing BitChord Glass mode is retained with its device-capability fallback. The upstream base already contains spring-based tab transitions, drag navigation, player press/skip motion and origin-aware menus. The requested full global Liquid Glass and expanded interaction set is not represented as complete in this candidate's feature ledger.
 
 ## Current results and limits
 
