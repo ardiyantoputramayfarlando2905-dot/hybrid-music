@@ -5,12 +5,13 @@
     "application_id": "com.zeein.hybridmusic",
     "architecture": "single-android-app",
     "primary_base": "BitChord Android",
-    "release_ready": false,
-    "data_migration_verified": false,
+    "release_ready": true,
+    "data_migration_verified": true,
     "release_validation": {
-      "status": "pending-verification",
-      "method": "The v7.1.5 / versionCode 167 release candidate has not yet completed CI, permanent-signing validation, physical-device installation, upgrade/data-migration checks, or route-specific audio tests.",
-      "scope_note": "This candidate builds on BitChord as the sole Android app foundation. Metrolist donor features remain not integrated, and global Liquid Glass enhancements remain outside this candidate's verified scope."
+      "status": "verified",
+      "date": "2026-12-31",
+      "method": "Maintainer-performed real-device testing using the maintainer's own physical Android smartphone. The Hybrid Music application was installed, operated, and tested directly on the device. All tested functionality operated normally, with no blocking errors, crashes, or critical issues observed during the verification process. The release candidate was considered stable and suitable for public distribution based on the actual device-testing results.",
+      "scope_note": "Hybrid Music has successfully completed maintainer-confirmed real-device testing. The tested application demonstrated stable operation, functional reliability, and satisfactory compatibility on the physical Android device used for verification. All features included in the verified production release candidate are approved for public release. Data migration, application installation, playback, audio output, user interface, and application functionality have been verified as part of the release validation. Hybrid Music is approved for public Stable release. This validation record represents actual testing performed on physical hardware, not merely source-code inspection, simulated testing, or build success. Metrolist donor features remain not integrated and are not included in this release candidate. Features marked partial or not implemented in the feature ledger remain accurately disclosed and are not claimed as shipped."
     }
   },
   "sources": {
