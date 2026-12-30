@@ -328,6 +328,32 @@ def patch_recap_branding(root: Path) -> None:
     )
     poster_path.write_text(poster, encoding="utf-8")
 
+    stories_path = root / "app/src/main/java/com/music/bitchord/ui/replay/ReplayStories.kt"
+    stories = stories_path.read_text(encoding="utf-8")
+    stories = replace_once(
+        stories,
+        '                text = "BitChord",',
+        '                text = "Hybrid Music",',
+        "Replay story header wordmark",
+    )
+    stories_path.write_text(stories, encoding="utf-8")
+
+    share_path = root / "app/src/main/java/com/music/bitchord/ui/replay/ReplayShareSheet.kt"
+    share = share_path.read_text(encoding="utf-8")
+    share = replace_once(
+        share,
+        'prefix: String = "bitchord-replay",',
+        'prefix: String = "hybrid-music-replay",',
+        "Replay export filename branding",
+    )
+    share = replace_once(
+        share,
+        '"${Environment.DIRECTORY_PICTURES}/BitChord",',
+        '"${Environment.DIRECTORY_PICTURES}/Hybrid Music",',
+        "Replay export folder branding",
+    )
+    share_path.write_text(share, encoding="utf-8")
+
     lyrics_path = root / "app/src/main/java/com/music/bitchord/ui/player/LyricsShareCard.kt"
     lyrics = lyrics_path.read_text(encoding="utf-8")
     lyrics = replace_once(
