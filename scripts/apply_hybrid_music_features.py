@@ -442,16 +442,16 @@ def patch_audio_route_precision_truth(root: Path) -> None:
         policy,
         "        if (routeKind == AudioRouting.Kind.BLUETOOTH &&\n",
         "    }\n\n    /** Samsung's vendor FLAC decoder",
-        """        // An authoritative high-bit-depth Bluetooth codec needs float PCM
-        // upstream even when AudioDeviceInfo omits the A2DP codec's wire format.
+        """        if (requestedMode != OutputPcmMode.FLOAT_32) return false
+        // Authoritative high-bit-depth Bluetooth telemetry is a route capability,
+        // but it must not silently override the user's selected PCM16/PCM24 mode.
         if (routeKind == AudioRouting.Kind.BLUETOOTH && (bluetoothCodecBitDepth ?: 0) > 16) {
             return true
         }
-        if (requestedMode != OutputPcmMode.FLOAT_32) return false
         if (routeKind == AudioRouting.Kind.PHONE && isVivoV23e(deviceModel, deviceManufacturer)) {
             return false
         }
-        // The phone mixer is attempted only when higher precision was requested;
+        // The phone mixer is attempted only for an explicit Float32 selection;
         // the AudioTrack configure result remains the authority.
         return routeKind == AudioRouting.Kind.PHONE || advertisesPcmFloat
 """,
