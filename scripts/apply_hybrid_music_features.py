@@ -2897,46 +2897,46 @@ def patch_search_field_motion(root: Path) -> None:
     search = search_path.read_text(encoding="utf-8")
     search = replace_once(
         search,
-        "val LocalSearchFieldOnSurface = staticCompositionLocalOf { false }\\n",
-        "val LocalSearchFieldOnSurface = staticCompositionLocalOf { false }\\n"
-        "val LocalSearchFieldReduceMotion = staticCompositionLocalOf { false }\\n",
+        "val LocalSearchFieldOnSurface = staticCompositionLocalOf { false }\n",
+        "val LocalSearchFieldOnSurface = staticCompositionLocalOf { false }\n"
+        "val LocalSearchFieldReduceMotion = staticCompositionLocalOf { false }\n",
         "shared SearchField reduced-motion local",
     )
     search = replace_once(
         search,
-        "import com.music.bitchord.sharedui.resources.*\\n",
-        "import com.music.bitchord.sharedui.resources.*\\n"
-        "import androidx.compose.animation.AnimatedVisibility\\n"
-        "import androidx.compose.animation.EnterTransition\\n"
-        "import androidx.compose.animation.ExitTransition\\n"
-        "import androidx.compose.animation.animateContentSize\\n"
-        "import androidx.compose.animation.expandHorizontally\\n"
-        "import androidx.compose.animation.fadeIn\\n"
-        "import androidx.compose.animation.fadeOut\\n"
-        "import androidx.compose.animation.shrinkHorizontally\\n"
-        "import androidx.compose.animation.core.animateFloatAsState\\n"
-        "import androidx.compose.animation.core.spring\\n"
-        "import androidx.compose.animation.core.snap\\n",
+        "import com.music.bitchord.sharedui.resources.*\n",
+        "import com.music.bitchord.sharedui.resources.*\n"
+        "import androidx.compose.animation.AnimatedVisibility\n"
+        "import androidx.compose.animation.EnterTransition\n"
+        "import androidx.compose.animation.ExitTransition\n"
+        "import androidx.compose.animation.animateContentSize\n"
+        "import androidx.compose.animation.expandHorizontally\n"
+        "import androidx.compose.animation.fadeIn\n"
+        "import androidx.compose.animation.fadeOut\n"
+        "import androidx.compose.animation.shrinkHorizontally\n"
+        "import androidx.compose.animation.core.animateFloatAsState\n"
+        "import androidx.compose.animation.core.spring\n"
+        "import androidx.compose.animation.core.snap\n",
         "SearchField motion imports",
     )
     search = replace_once(
         search,
-        "import androidx.compose.foundation.clickable\\n",
-        "import androidx.compose.foundation.clickable\\n"
-        "import androidx.compose.foundation.interaction.MutableInteractionSource\\n"
-        "import androidx.compose.foundation.interaction.collectIsPressedAsState\\n",
+        "import androidx.compose.foundation.clickable\n",
+        "import androidx.compose.foundation.clickable\n"
+        "import androidx.compose.foundation.interaction.MutableInteractionSource\n"
+        "import androidx.compose.foundation.interaction.collectIsPressedAsState\n",
         "SearchField press interaction imports",
     )
     search = replace_once(
         search,
-        "import androidx.compose.ui.draw.clip\\n",
-        "import androidx.compose.ui.draw.clip\\n"
-        "import androidx.compose.ui.graphics.graphicsLayer\\n",
+        "import androidx.compose.ui.draw.clip\n",
+        "import androidx.compose.ui.draw.clip\n"
+        "import androidx.compose.ui.graphics.graphicsLayer\n",
         "SearchField press scale graphics layer",
     )
     search = replace_once(
         search,
-        "    val keyboardController = LocalSoftwareKeyboardController.current\\n",
+        "    val keyboardController = LocalSoftwareKeyboardController.current\n",
         """    val keyboardController = LocalSoftwareKeyboardController.current
     val reduceMotion = LocalSearchFieldReduceMotion.current
     val searchInteraction = remember { MutableInteractionSource() }
@@ -2958,7 +2958,7 @@ def patch_search_field_motion(root: Path) -> None:
     )
     search = replace_once(
         search,
-        "        modifier = modifier\\n            .fillMaxWidth()\\n",
+        "        modifier = modifier\n            .fillMaxWidth()\n",
         """        modifier = modifier
             .animateContentSize(animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.82f, stiffness = 540f))
             .fillMaxWidth()
@@ -2967,7 +2967,7 @@ def patch_search_field_motion(root: Path) -> None:
     )
     search = replace_once(
         search,
-        "                .size(32.dp)\\n                .clip(CircleShape)\\n                .clickable(enabled = query.isNotBlank(), onClick = submit)\\n",
+        "                .size(32.dp)\n                .clip(CircleShape)\n                .clickable(enabled = query.isNotBlank(), onClick = submit)\n",
         """                .size(32.dp)
                 .graphicsLayer {
                     scaleX = searchScale
@@ -2985,7 +2985,7 @@ def patch_search_field_motion(root: Path) -> None:
     )
     search = replace_once(
         search,
-        "            if (query.isEmpty()) {\\n                Text(\\n",
+        "            if (query.isEmpty()) {\n                Text(\n",
         """            AnimatedVisibility(
                 visible = query.isEmpty(),
                 enter = if (reduceMotion) EnterTransition.None else fadeIn(),
@@ -2997,7 +2997,7 @@ def patch_search_field_motion(root: Path) -> None:
     )
     search = replace_once(
         search,
-        "        if (query.isNotEmpty()) {\\n            Box(\\n",
+        "        if (query.isNotEmpty()) {\n            Box(\n",
         """        AnimatedVisibility(
             visible = query.isNotEmpty(),
             enter = if (reduceMotion) EnterTransition.None else fadeIn() + expandHorizontally(),
@@ -3009,7 +3009,7 @@ def patch_search_field_motion(root: Path) -> None:
     )
     search = replace_once(
         search,
-        "                    .size(28.dp)\\n                    .clip(CircleShape)\\n                    .clickable {\\n",
+        "                    .size(28.dp)\n                    .clip(CircleShape)\n                    .clickable {\n",
         """                    .size(28.dp)
                     .graphicsLayer {
                         scaleX = clearScale
@@ -3029,26 +3029,27 @@ def patch_search_field_motion(root: Path) -> None:
     activity = activity_path.read_text(encoding="utf-8")
     activity = replace_once(
         activity,
-        "import com.music.bitchord.ui.components.LocalLiquidGlassEnabled\\n",
-        "import com.music.bitchord.ui.components.LocalLiquidGlassEnabled\\n"
-        "import com.music.bitchord.ui.components.LocalSearchFieldReduceMotion\\n",
+        "import com.music.bitchord.ui.components.LocalLiquidGlassEnabled\n",
+        "import com.music.bitchord.ui.components.LocalLiquidGlassEnabled\n"
+        "import com.music.bitchord.ui.components.LocalSearchFieldReduceMotion\n",
         "MainActivity reduced-motion local import",
     )
     activity = replace_once(
         activity,
-        "            val liquidGlassEnabled by AppSettings.liquidGlass.collectAsStateWithLifecycle()\\n",
-        "            val liquidGlassEnabled by AppSettings.liquidGlass.collectAsStateWithLifecycle()\\n"
-        "            val reduceSearchMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()\\n",
+        "            val liquidGlassEnabled by AppSettings.liquidGlass.collectAsStateWithLifecycle()\n",
+        "            val liquidGlassEnabled by AppSettings.liquidGlass.collectAsStateWithLifecycle()\n"
+        "            val reduceSearchMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()\n",
         "observe existing reduce-animation preference at app root",
     )
     activity = replace_once(
         activity,
-        "                    LocalLiquidGlassEnabled provides liquidGlassEnabled,\\n",
-        "                    LocalLiquidGlassEnabled provides liquidGlassEnabled,\\n"
-        "                    LocalSearchFieldReduceMotion provides reduceSearchMotion,\\n",
+        "                    LocalLiquidGlassEnabled provides liquidGlassEnabled,\n",
+        "                    LocalLiquidGlassEnabled provides liquidGlassEnabled,\n"
+        "                    LocalSearchFieldReduceMotion provides reduceSearchMotion,\n",
         "provide reduced-motion preference to SearchField",
     )
     activity_path.write_text(activity, encoding="utf-8")
+
 
 def main() -> int:
     if len(sys.argv) != 2:
