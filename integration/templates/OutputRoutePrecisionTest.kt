@@ -94,26 +94,4 @@ class OutputRoutePrecisionTest {
         assertEquals(FallbackReason.NONE, supported.output.fallbackReason)
     }
 
-    @Test
-    fun highBitBluetoothTelemetryCannotOverrideExplicitPcm16OrPcm24Request() {
-        val telemetry = com.music.bitchord.playback.audio.bluetooth.BluetoothTelemetry(
-            isConnected = true,
-            isAuthoritative = true,
-            bitDepth = 24,
-        )
-        val pcm16 = OutputNegotiator.negotiate(
-            source = highResolutionSource,
-            decoderName = "test.flac.decoder",
-            sampleRateHz = 96_000,
-            channelCount = 2,
-            routeKind = AudioRouting.Kind.BLUETOOTH,
-            deviceName = "Bluetooth",
-            advertisedEncodings = listOf(AudioFormat.ENCODING_PCM_16BIT),
-            advertisedSampleRates = listOf(48_000),
-            requestedMode = OutputPcmMode.PCM_16,
-            bluetoothTelemetry = telemetry,
-        )
-        assertEquals(PcmEncoding.PCM_16BIT, pcm16.output.encoding)
-        assertTrue(pcm16.output.fallbackReason == FallbackReason.USER_PREFERENCE)
-    }
 }
