@@ -132,11 +132,15 @@ internal fun DailyStreakCard(streak: ListeningStreak, dark: Boolean) {
                                 ),
                             contentAlignment = Alignment.Center,
                         ) {
-                            if (isActive) {
+                            if (!isFuture) {
                                 Text(
                                     text = day.dayOfMonth.toString(),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    color = if (isActive) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        foreground.copy(alpha = 0.72f)
+                                    },
                                 )
                             }
                         }
