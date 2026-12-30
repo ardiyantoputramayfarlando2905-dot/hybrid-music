@@ -41,6 +41,8 @@ The shared lyric panel offers saved left, center and right alignment choices in 
 
 Music playback retains BitChord's existing addon, opt-in JioSaavn and YouTube Music source integrations and their quality negotiation. No additional unverified provider or duplicate resolver is introduced; availability and delivered quality remain subject to the upstream services and device/network conditions.
 
+The existing playlist-import dialog also accepts CSV and M3U/M3U8 files. File entries are parsed in order and passed through the same track matcher and playlist-creation flow as the existing Spotify importer. YouTube Music and Apple Music playlist-link import are not added by this change.
+
 ## Hybrid Music identity and community
 
 Hybrid Music is developed and maintained by **Putra Mayfarlando Ardiyanto**.
@@ -66,7 +68,7 @@ The updater also provides a version-aware What's New panel after an app upgrade 
 
 ## Feature status for the current candidate
 
-The What's New integration remains partial until its generated Android source passes build and unit validation. The maintainer's overall device-test confirmation does not replace these automated checks. The Floating Island, Lyrics Story Generator and Animated Music Poster are not implemented. Replay, listening history and the existing listening milestone are retained, but the expanded recap/streak request is partial. Existing BitChord Glass and swipe navigation are retained; the requested global glass and elastic navigation enhancements are not implemented. See [the feature ledger](docs/INTEGRATION.md) for precise status and release gates.
+The What's New integration remains partial until its generated Android source passes build and unit validation. This branch adds CSV/M3U playlist-file import, a daily listening streak derived from persisted audible-listening totals, a seven-day Replay grid and Hybrid Music branding on Replay/lyrics share artwork. These additions still require the CI build and unit tests to pass. The Floating Island, the expanded three-layout/four-ratio Lyrics Story Creator, Animated Music Poster, Apple Music/YouTube Music playlist-link import and global Liquid Glass/navigation enhancements are not implemented in this branch. Existing BitChord Glass, lock-screen lyric rendering and swipe navigation are retained. See [the feature ledger](docs/INTEGRATION.md) for precise status and release gates.
 
 ## Build and release
 

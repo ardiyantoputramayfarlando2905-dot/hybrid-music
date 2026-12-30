@@ -145,6 +145,7 @@ def main() -> int:
         "scripts/apply_hybrid_music_features.py",
         "scripts/apply_hybrid_music_update_channels.py",
         "scripts/apply_hybrid_music_whats_new.py",
+        "scripts/apply_hybrid_music_complete_update.py",
         "scripts/upgrade_bitchord_toolchain.py",
         "scripts/ci_baseline_build.sh",
         "scripts/patch_indonesian_localization.py",
@@ -175,6 +176,7 @@ def main() -> int:
         '"app/build.gradle.kts", "tv/build.gradle.kts", "wearos/build.gradle.kts"' ,
         "for locale_dir in sorted(app_res.glob(\"values-*\")):",
         "apply_hybrid_music_patches.py",
+        "apply_hybrid_music_complete_update.py",
     ):
         require(token in prepare, f"BitChord preparation patch lacks {token}")
 
@@ -326,6 +328,46 @@ def main() -> int:
         encoding="utf-8"
     )
     require("import com.music.bitchord.R" in lyric_editor, "synced lyrics editor must import the app R class")
+
+
+    complete_patch = (
+        ROOT / "scripts/apply_hybrid_music_complete_update.py"
+    ).read_text(encoding="utf-8")
+    for token in (
+        "patch_playlist_file_import(root)",
+        "PlaylistFileImporter.parse",
+        "ActivityResultContracts.OpenDocument",
+        "patch_daily_streak(root)",
+        "MIN_STREAK_LISTENING_MS = 60_000L",
+        "calculateListeningStreak(activeDays, today)",
+        "patch_recap_branding(root)",
+        'canvas.drawText("Hybrid Music"',
+    ):
+        require(token in complete_patch, f"complete update patch is missing {token}")
+    for template in (
+        "integration/templates/PlaylistFileImporter.kt",
+        "integration/templates/PlaylistFileImporterTest.kt",
+        "integration/templates/DailyListeningStreak.kt",
+        "integration/templates/DailyListeningStreakTest.kt",
+        "integration/templates/DailyStreakCard.kt",
+    ):
+        require((ROOT / template).is_file(), f"complete update template is missing {template}")
+    playlist_tests = (
+        ROOT / "integration/templates/PlaylistFileImporterTest.kt"
+    ).read_text(encoding="utf-8")
+    require(
+        "parsesCsvHeadersAndQuotedCommas" in playlist_tests
+        and "parsesM3uExtInfAndPlainEntriesInOrder" in playlist_tests,
+        "CSV/M3U import parser regressions must be covered",
+    )
+    streak_tests = (
+        ROOT / "integration/templates/DailyListeningStreakTest.kt"
+    ).read_text(encoding="utf-8")
+    require(
+        "keepsYesterdayStreakAliveBeforeTodaysFirstListen" in streak_tests
+        and "resetsAfterMissedDayAndIgnoresFutureDates" in streak_tests,
+        "daily streak boundary regressions must be covered",
+    )
 
     release_workflow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
     for token in (

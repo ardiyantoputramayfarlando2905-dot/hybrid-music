@@ -153,7 +153,13 @@ def main() -> int:
         if result != 0:
             return result
         patcher = pathlib.Path(__file__).with_name("apply_hybrid_music_patches.py")
-        return subprocess.call([sys.executable, str(patcher), str(root)])
+        result = subprocess.call([sys.executable, str(patcher), str(root)])
+        if result != 0:
+            return result
+        complete_update = pathlib.Path(__file__).with_name("apply_hybrid_music_complete_update.py")
+        if not complete_update.is_file():
+            raise SystemExit(f"Hybrid Music complete-update patch is missing: {complete_update}")
+        return subprocess.call([sys.executable, str(complete_update), str(root)])
     finally:
         impl.unlink(missing_ok=True)
 
