@@ -713,24 +713,16 @@ def patch_audio_route_precision_truth(root: Path) -> None:
         "fun externalRouteAdvertisementDoesNotClaimNonExclusivePcm24()",
         "rename shared route PCM24 advertisement regression",
     )
-    tests = replace_once(
-        tests,
-        """        assertEquals(TransportType.AUDIO_TRACK, result.output.transport)
-        assertEquals(PcmEncoding.PCM_24BIT_PACKED, result.output.encoding)
-        assertEquals(FallbackReason.ROUTE_LIMITATION, result.output.fallbackReason)
-    }
-
-    @Test
-    fun pcm16RequestedOnHighResolutionSourceStrictlyHonorsPcm16Preference()""",
-        """        assertEquals(TransportType.AUDIO_TRACK, result.output.transport)
-        assertEquals(PcmEncoding.PCM_16BIT, result.output.encoding)
-        assertEquals(FallbackReason.ROUTE_LIMITATION, result.output.fallbackReason)
-    }
-
-    @Test
-    fun pcm16RequestedOnHighResolutionSourceStrictlyHonorsPcm16Preference()""",
-        "expect shared PCM16 fallback when packed PCM24 is only advertised",
+    external_test_start = tests.index("fun externalRouteAdvertisementDoesNotClaimNonExclusivePcm24()")
+    external_test_end = tests.index("fun pcm16RequestedOnHighResolutionSourceStrictlyHonorsPcm16Preference()", external_test_start)
+    external_test = tests[external_test_start:external_test_end]
+    external_test = replace_once(
+        external_test,
+        "assertEquals(PcmEncoding.PCM_24BIT_PACKED, result.output.encoding)",
+        "assertEquals(PcmEncoding.PCM_16BIT, result.output.encoding)",
+        "assert shared PCM16 fallback when packed PCM24 is only advertised",
     )
+    tests = tests[:external_test_start] + external_test + tests[external_test_end:]
     tests = replace_once(
         tests,
         """    @Test
