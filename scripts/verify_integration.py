@@ -264,6 +264,17 @@ def main() -> int:
     ):
         require(token in feature_patch, f"Hybrid Music feature integration is missing {token}")
     require(
+        feature_patch.count(
+            "fun explicitPcm24RequestFallsBackWhenOnlySharedSinkAdvertisesPackedPcm24()"
+        ) == 1,
+        "PCM24 shared-route regression must be inserted exactly once",
+    )
+    require(
+        'if "explicitPcm24RequestFallsBackWhenOnlySharedSinkAdvertisesPackedPcm24()" not in negotiator_tests:'
+        in feature_patch,
+        "PCM24 test insertion must be idempotent",
+    )
+    require(
         "effectiveLyricsTextAlignment" not in feature_patch
         and "LyricsTextAlignment.entries" not in feature_patch
         and "lyricsTextAlignment" not in feature_patch,
