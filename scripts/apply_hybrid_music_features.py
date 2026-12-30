@@ -562,12 +562,15 @@ def patch_audio_route_precision_truth(root: Path) -> None:
         """        // Prefer a Float32 sink that can be opened over a direct PCM16
         // fallback. Device profiles alone are not proof: delegateSupportsFloat
         // comes from the active route policy and AudioTrack confirms the result.
-        val canUseFloat = AudioOutputPolicy.shouldUseFloatOutput(
-            requestedMode,
-            routeKind,
-            advertisesFloat,
-            bluetoothCodecBitDepth = btCodecBitDepth,
-        ) && delegateSupportsFloat
+        // Bluetooth codec telemetry describes route capability; it must never
+        // promote a user-selected PCM16/PCM24 mode to Float32.
+        val canUseFloat = requestedMode == OutputPcmMode.FLOAT_32 &&
+            AudioOutputPolicy.shouldUseFloatOutput(
+                requestedMode,
+                routeKind,
+                advertisesFloat,
+                bluetoothCodecBitDepth = btCodecBitDepth,
+            ) && delegateSupportsFloat
         if (canUseFloat) {
             return OutputDescriptor(
                 transport = TransportType.AUDIO_TRACK,
