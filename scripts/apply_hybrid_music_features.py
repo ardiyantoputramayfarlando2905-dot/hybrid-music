@@ -550,43 +550,11 @@ def patch_audio_route_precision_truth(root: Path) -> None:
         negotiator,
         "        // Priority 3B: Direct PCM24\n",
         "        // Priority 3C: Direct PCM16\n",
-        """        // Priority 3B: Exclusive USB direct PCM24
-        // Packed PCM24 is permitted only when the selected USB route has a
-        // probed direct profile and the delegate can configure that format.
-        // Wired/Bluetooth/shared Media3 paths never infer PCM24 from a profile.
-        if (
-            routeKind == AudioRouting.Kind.USB &&
-            requestedMode != OutputPcmMode.PCM_16 &&
-            isSourceHighRes &&
-            directSupport.supportsPcm24 &&
-            delegateSupportsPcm24
-        ) {
-            val fallbackReason = if (
-                requestedMode == OutputPcmMode.FLOAT_32 && !directSupport.supportsFloat
-            ) {
-                FallbackReason.ROUTE_LIMITATION
-            } else {
-                FallbackReason.NONE
-            }
-            val fallbackDetail = if (fallbackReason != FallbackReason.NONE) {
-                "USB direct route exposes packed 24-bit PCM; Float32 was not available"
-            } else {
-                null
-            }
-            return OutputDescriptor(
-                transport = TransportType.AUDIO_TRACK_DIRECT,
-                encoding = PcmEncoding.PCM_24BIT_PACKED,
-                sampleRateHz = sampleRateHz,
-                channelCount = channelCount,
-                isDirect = true,
-                systemMixerRateHz = null,
-                fallbackReason = fallbackReason,
-                fallbackDetail = fallbackDetail,
-            )
-        }
-
+        """        // The standard Media3 sink does not select packed PCM24 from direct
+        // AudioTrack profiles. Packed PCM24 and integer PCM32 are handled only
+        // by the separate exclusive USB BitPerfectRoutingSink.
 """,
-        "preserve verified exclusive USB direct PCM24",
+        "keep packed PCM24 exclusive to the bit-perfect USB sink",
     )
     negotiator = replace_once(
         negotiator,
@@ -731,6 +699,22 @@ def patch_audio_route_precision_truth(root: Path) -> None:
         "        assertEquals(FallbackReason.USER_PREFERENCE, result.output.fallbackReason)",
         "Bluetooth explicit PCM16 request regression",
     )
+    no_float_sink_start = bluetooth_test.index("val noFloatSink =")
+    no_float_sink_test = bluetooth_test[no_float_sink_start:]
+    no_float_sink_test = replace_once(
+        no_float_sink_test,
+        "requestedMode = OutputPcmMode.PCM_16,",
+        "requestedMode = OutputPcmMode.FLOAT_32,",
+        "Bluetooth missing Float32 sink fallback case",
+    )
+    no_float_sink_test = replace_once(
+        no_float_sink_test,
+        "assertEquals(PcmEncoding.PCM_16BIT, noFloatSink.output.encoding)",
+        "assertEquals(PcmEncoding.PCM_16BIT, noFloatSink.output.encoding)\\n"
+        "        assertEquals(FallbackReason.ROUTE_LIMITATION, noFloatSink.output.fallbackReason)",
+        "Bluetooth Float32 fallback reason",
+    )
+    bluetooth_test = bluetooth_test[:no_float_sink_start] + no_float_sink_test
     tests = tests[:bluetooth_test_start] + bluetooth_test + tests[bluetooth_test_end:]
     tests = replace_once(
         tests,
@@ -828,6 +812,20 @@ def patch_audio_route_precision_truth(root: Path) -> None:
 """
         tests = tests[:closing] + additions + tests[closing:]
     negotiator_tests_path.write_text(tests, encoding="utf-8")
+
+    # The ordinary OutputNegotiator controls the Media3 sink, not the separate
+    # exclusive USB BitPerfectRoutingSink. Legacy direct-route regression tests
+    # must not treat a direct profile advertisement as exclusive PCM24 output.
+    direct_streaming_tests_path = root / "app/src/test/java/com/music/bitchord/playback/audio/DirectAudioStreamingRegressionTest.kt"
+    direct_streaming_tests = direct_streaming_tests_path.read_text(encoding="utf-8")
+    direct_streaming_tests = replace_exact(
+        direct_streaming_tests,
+        "assertEquals(PcmEncoding.PCM_24BIT_PACKED, result.output.encoding)",
+        "assertEquals(PcmEncoding.PCM_16BIT, result.output.encoding)",
+        5,
+        "normal direct AudioTrack PCM24 profile fallback regressions",
+    )
+    direct_streaming_tests_path.write_text(direct_streaming_tests, encoding="utf-8")
 
     precision_test_template = Path(__file__).resolve().parents[1] / "integration/templates/OutputRoutePrecisionTest.kt"
     precision_test_target = root / "app/src/test/java/com/music/bitchord/playback/audio/OutputRoutePrecisionTest.kt"
