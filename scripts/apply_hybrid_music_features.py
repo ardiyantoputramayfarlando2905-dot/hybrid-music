@@ -581,8 +581,8 @@ def patch_audio_route_precision_truth(root: Path) -> None:
             raise SystemExit("AudioOutputPolicyTest: class closing brace not found")
         additions = """
     @Test
-    fun pcm24RequestUsesFloatWhenThePhoneMixerCanOpenIt() {
-        assertTrue(
+    fun pcm24RequestDoesNotSelectSharedFloat() {
+        assertFalse(
             AudioOutputPolicy.shouldUseFloatOutput(
                 OutputPcmMode.PCM_24,
                 routeKind = AudioRouting.Kind.PHONE,
@@ -603,8 +603,8 @@ def patch_audio_route_precision_truth(root: Path) -> None:
     }
 
     @Test
-    fun pcm24BluetoothRequestUsesAuthoritativeHighBitCodec() {
-        assertTrue(
+    fun pcm24BluetoothRequestDoesNotSelectFloat() {
+        assertFalse(
             AudioOutputPolicy.shouldUseFloatOutput(
                 OutputPcmMode.PCM_24,
                 routeKind = AudioRouting.Kind.BLUETOOTH,
@@ -633,7 +633,7 @@ def patch_audio_route_precision_truth(root: Path) -> None:
             raise SystemExit("OutputNegotiatorTest: class closing brace not found")
         additions = """
     @Test
-    fun phonePcm24RequestPrefersFloatOverAnAvailablePcm16DirectTrack() {
+    fun phonePcm24RequestFallsBackInsteadOfClaimingUnsupportedPcm24() {
         val directSupport = DirectAudioProbe.DirectSupport(
             isDirectSupported = true,
             isOffloadSupported = false,
@@ -656,9 +656,8 @@ def patch_audio_route_precision_truth(root: Path) -> None:
             delegateSupportsFloat = true,
             delegateSupportsPcm24 = false,
         )
-        assertEquals(PcmEncoding.PCM_FLOAT, result.output.encoding)
-        assertFalse(result.output.isDirect)
-        assertEquals(FallbackReason.NONE, result.output.fallbackReason)
+        assertEquals(PcmEncoding.PCM_16BIT, result.output.encoding)
+        assertEquals(FallbackReason.ROUTE_LIMITATION, result.output.fallbackReason)
     }
 
     @Test
@@ -680,6 +679,11 @@ def patch_audio_route_precision_truth(root: Path) -> None:
 """
         tests = tests[:closing] + additions + tests[closing:]
     negotiator_tests_path.write_text(tests, encoding="utf-8")
+
+    precision_test_template = Path(__file__).resolve().parents[1] / "integration/templates/OutputRoutePrecisionTest.kt"
+    precision_test_target = root / "app/src/test/java/com/music/bitchord/playback/audio/OutputRoutePrecisionTest.kt"
+    precision_test_target.parent.mkdir(parents=True, exist_ok=True)
+    precision_test_target.write_text(precision_test_template.read_text(encoding="utf-8"), encoding="utf-8")
 
 
 def patch_output_status_accuracy(root: Path) -> None:
@@ -783,7 +787,11 @@ def patch_output_status_accuracy(root: Path) -> None:
     )
     status = replace_once(
         status,
-        """        null -> if (snapshot.precisionFallback) "16-bit fallback" else snapshot.requestedPcmMode.label
+        """        null -> if (snapshot.precisionFallback) "Output fallback" else when (snapshot.requestedPcmMode) {
+            OutputPcmMode.FLOAT_32 -> "32-bit float requested; actual output not confirmed"
+            OutputPcmMode.PCM_24 -> "24-bit PCM requested; actual output not confirmed"
+            OutputPcmMode.PCM_16 -> "16-bit PCM requested; actual output not confirmed"
+        }
 """,
         """        AudioFormat.ENCODING_PCM_24BIT_PACKED ->
             if (snapshot.precisionFallback) "24-bit PCM fallback" else "24-bit PCM"
@@ -799,8 +807,12 @@ def patch_output_status_accuracy(root: Path) -> None:
     )
     status = replace_once(
         status,
-        """        AudioFormat.ENCODING_PCM_24BIT_PACKED -> "24-bit PCM"
-        AudioFormat.ENCODING_PCM_32BIT -> "32-bit PCM"
+        """        AudioFormat.ENCODING_PCM_FLOAT ->
+            if (snapshot.precisionFallback) "32-bit float fallback" else "32-bit float"
+        AudioFormat.ENCODING_PCM_24BIT_PACKED ->
+            if (snapshot.precisionFallback) "24-bit PCM fallback" else "24-bit PCM"
+        AudioFormat.ENCODING_PCM_32BIT ->
+            if (snapshot.precisionFallback) "32-bit integer PCM fallback" else "32-bit integer PCM"
 """,
         """        AudioFormat.ENCODING_PCM_24BIT_PACKED ->
             if (snapshot.precisionFallback) "24-bit PCM fallback" else "24-bit PCM"
