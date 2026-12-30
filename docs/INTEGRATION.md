@@ -43,6 +43,7 @@ Auvalys/Auralys is a design inspiration reference, not a source-code or asset de
 | DLNA / F-Cast / Sonos | Metrolist | Candidate, not integrated | Port discovery, session and device control to BitChord casting contracts |
 | Shazam recognition | Metrolist | Candidate, not integrated | Adapt audio capture, permissions, lifecycle and requests |
 | Broad playlist import | Metrolist | Candidate, not integrated | Preserve supported clients/services, ordering and duplicate semantics |
+| CSV/M3U file import | Hybrid Music | Partial | Selects CSV or M3U/M3U8, preserves parsed order and uses the existing Spotify track matcher and playlist-creation path. Apple Music and YouTube Music link import are still pending. |
 | Metrolist backup compatibility | Metrolist | Candidate, not integrated | Map playlists, likes, history and settings without overwriting BitChord state |
 | Additional Metrolist video/lyrics behavior | Metrolist | Scope review | Avoid duplicate resolver and presentation pipelines |
 | Display mode selector | Hybrid Music | Integrated by preparation patch | Standard BitChord and optional BitChord Glass |
@@ -62,11 +63,12 @@ Auvalys/Auralys is a design inspiration reference, not a source-code or asset de
 | Search navigation placement | Hybrid Music | Integrated by feature patch | Search can remain in the bottom navigation and be positioned at any of its five slots; the existing combined top-bar option remains available |
 | Swipe tabs and smooth transitions | BitChord | Retained in primary base | Horizontal tab-bar dragging and spring transitions are already present, with reduced-motion support |
 | Floating Island | Hybrid Music | Not implemented | No overlay service, MediaSession control surface, permission flow or fallback mini-player was added. |
-| Lyrics Story Generator | Hybrid Music | Not implemented | The existing synced-lyrics editor remains; there is no template/render/export workflow. |
+| Lyrics Story Generator | Hybrid Music | Partial | The upstream lyrics share sheet already renders still cards and synchronized MP4 clips. The requested expanded creator with Focus/Lyrics/Player Card layouts, four aspect ratios and Glass/Solid/Blur/Gradient backgrounds is not implemented. |
 | Animated Music Poster | Hybrid Music | Not implemented | No poster studio or shared image/video rendering pipeline was added. |
-| Expanded Recap and Streak | Hybrid Music | Partial | BitChord Replay, listening history and the two-minute milestone remain. The requested persistent listening aggregates, streak calendar, period recaps, local data controls and shareable recap are not implemented. |
+| Expanded Recap and Streak | Hybrid Music | Partial | Adds a current/best streak calculation from the existing persisted daily audible-listening totals (one-minute daily threshold) and a seven-day Replay visualization. Full period recaps, local data controls and expanded shareable recap layouts remain pending. |
 | Global Liquid Glass enhancement | Hybrid Music | Not implemented | Existing optional BitChord Glass mode remains; the requested additional global material treatment was not added. |
 | Liquid Glass navigation enhancement | Hybrid Music | Not implemented | Existing BitChord swipe and spring navigation remain; capsule/elastic indicator changes and their validation were not added. |
+| Replay and lyrics share branding | Hybrid Music | Integrated by complete-update patch | Changes the share poster and lyrics card brand text to Hybrid Music while preserving package and application identity |
 | Music source resolver | BitChord | Retained in primary base | Keep addon, opt-in JioSaavn and YouTube Music integrations and existing quality negotiation; do not add a second resolver or unverified provider |
 | About Hybrid Music identity and links | Hybrid Music | Integrated by preparation patch | Upstream legal attribution remains intact |
 | Indonesian localization | Hybrid Music | Partial | Existing Indonesian resources are retained; known English fall-through strings and product references are patched and require full locale review |
