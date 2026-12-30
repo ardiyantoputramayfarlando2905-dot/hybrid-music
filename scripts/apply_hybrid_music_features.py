@@ -492,6 +492,14 @@ def patch_audio_route_precision_truth(root: Path) -> None:
         ) {""",
         "allow verified direct Float32 when PCM24 or a high-bit Bluetooth codec is selected",
     )
+    negotiator = replace_region(
+        negotiator,
+        "        // Priority 3B: Direct PCM24\n",
+        "        // Priority 3C: Direct PCM16\n",
+        "        // Packed PCM24 is not selected by the ordinary Media3 sink.\n"
+        "        // Only an opened exclusive USB path may carry packed PCM24.\n\n",
+        "reserve packed PCM24 for exclusive USB",
+    )
     negotiator = replace_once(
         negotiator,
         "        // Priority 3C: Direct PCM16\n",
@@ -527,6 +535,13 @@ def patch_audio_route_precision_truth(root: Path) -> None:
         "        // Check 24-bit advertised:\n",
         "        // Float32 was evaluated above, before the direct PCM16 fallback.\n\n",
         "avoid selecting a lower-precision shared or direct fallback before Float32",
+    )
+    negotiator = replace_region(
+        negotiator,
+        "        // Check 24-bit advertised:\\n",
+        "        // 4. 16-bit PCM Fallback\\n",
+        "        // Shared Media3 output never selects packed PCM24 from static route advertisements.\\n\\n",
+        "remove shared non-exclusive PCM24 path",
     )
     negotiator_path.write_text(negotiator, encoding="utf-8")
 
