@@ -225,8 +225,12 @@ def patch_daily_streak(root: Path) -> None:
     private const val MIN_AUDIBLE_OUTPUT_VOLUME = 0.001f
 
     /** Paused, buffering or muted output must not advance the listening clock. */
-    internal fun shouldRecordAudiblePlayback(isPlaying: Boolean, outputVolume: Float): Boolean =
-        isPlaying && outputVolume.isFinite() && outputVolume > MIN_AUDIBLE_OUTPUT_VOLUME
+    internal fun shouldRecordAudiblePlayback(
+        isPlaying: Boolean,
+        outputVolume: Float,
+        systemOutputAudible: Boolean = true,
+    ): Boolean = isPlaying && systemOutputAudible &&
+        outputVolume.isFinite() && outputVolume > MIN_AUDIBLE_OUTPUT_VOLUME
 
 """,
         "audible-only listening recorder guard",
@@ -244,7 +248,14 @@ def patch_daily_streak(root: Path) -> None:
     service = replace_once(
         service,
         "                if (player != null && player.isPlaying) {\n",
-        "                if (player != null && ListeningRecorder.shouldRecordAudiblePlayback(player.isPlaying, player.volume)) {\n",
+        "                val systemOutputAudible = getSystemService(android.media.AudioManager::class.java)
+                    ?.let { it.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) > 0 } ?: true
+                if (player != null && ListeningRecorder.shouldRecordAudiblePlayback(
+                        player.isPlaying,
+                        player.volume,
+                        systemOutputAudible,
+                    )
+                ) {\n",
         "sample only audible local output",
     )
     service = replace_once(
@@ -268,6 +279,18 @@ def patch_daily_streak(root: Path) -> None:
         "                    ListeningRecorder.onStopped()\n"
         "                } else if (speakers.active) {\n",
         "stop audible sample accounting on local silence",
+    )
+    service = replace_once(
+        service,
+        "                    val playingRemotely = speakers.isPlaying\n"
+        "                    if (playingRemotely) {\n",
+        "                    val playingRemotely = speakers.isPlaying &&\n"
+        "                        ListeningRecorder.shouldRecordAudiblePlayback(\n"
+        "                            isPlaying = true,\n"
+        "                            outputVolume = speakers.deviceVolume / 100f,\n"
+        "                        )\n"
+        "                    if (playingRemotely) {\n",
+        "gate remote speaker mute using receiver volume",
     )
     service_path.write_text(service, encoding="utf-8")
 
