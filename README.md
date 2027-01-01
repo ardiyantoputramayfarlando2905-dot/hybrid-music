@@ -2,7 +2,7 @@
 
 **Hybrid Music** is an Android music player whose primary application foundation is **BitChord**. Metrolist is retained as a pinned source of selected features that can be adapted without introducing a second app shell or playback stack.
 
-> **Current public release: v7.1.4 (versionCode 166).** The next planned candidate is **v7.1.5 (versionCode 167)**. Its source changes are under review; the candidate has not yet passed CI, permanent-signing verification, physical installation, or upgrade/data-migration checks. The v7.1.3 device-test attestation does not apply to this new candidate.
+> **Current public release: v7.1.5 (versionCode 167).** The next Stable candidate is **v7.1.6 (versionCode 168)**. The maintainer-confirmed physical-device validation dated 2027-01-01 is recorded in `integration/feature-map.json`. The latest source build passed before the manifest-only validation update; a fresh CI run is checking that update. Permanent-key signing and certificate verification are still required before public publication.
 
 ## Primary foundation
 
@@ -64,7 +64,7 @@ APK downloads still require the published SHA-256 digest, matching package ident
 
 The updater reports Android's final PackageInstaller result instead of treating download completion as installation success. The existing app remains installed unless Android completes the replacement successfully; failed installs retain the downloaded APK and surface the installer failure.
 
-The updater also provides a version-aware What's New panel after an app upgrade and a recent release history in About. Release notes are read from the same GitHub Releases feed; unavailable metadata is shown as an explicit fallback. The maintainer's earlier physical-device test attestation applies to v7.1.3 only, not to this v7.1.5 candidate; automated source audit, unit tests, production build, signing and APK integrity checks must pass before publication.
+The updater also provides a version-aware What's New panel after an app upgrade and a recent release history in About. Release notes are read from the same GitHub Releases feed; unavailable metadata is shown as an explicit fallback. The maintainer-confirmed physical-device test attestation dated 2027-01-01 is recorded for the current release candidate. Automated source audit, unit tests, production build, permanent signing and APK integrity checks remain required before publication.
 
 ## Feature status for the current candidate
 
@@ -74,9 +74,9 @@ The What's New integration remains partial until its generated Android source pa
 
 GitHub Actions checks the exact pinned BitChord and Metrolist source revisions, prepares BitChord as Hybrid Music, runs Android unit tests and builds signed production APK candidates. Baseline artifacts use a temporary CI key and **cannot update an installation signed with the permanent release key**.
 
-The manual release workflow verifies the permanent keystore certificate against the latest published APK and checks that the new versionCode is higher. The v7.1.3 migration attestation does not carry forward to v7.1.5. The next candidate's migration gate remains false until that exact signed candidate has been installed and checked on physical hardware. Public publishing still requires the current source audit, Android tests, production build, APK identity/signature checks and explicit publish-mode confirmation.
+The manual release workflow verifies the permanent keystore certificate against the latest published APK and checks that the new versionCode is higher. The 2027-01-01 maintainer validation is recorded in the release manifest. The next release must use v7.1.6 / versionCode 168, exceeding the latest public v7.1.5 / 167 release. Public publishing still requires the current source audit, Android tests, production build, permanent-key certificate verification, APK identity/signature checks and explicit publish-mode confirmation.
 
-JavaScript-based GitHub Actions are pinned to Node.js 24-compatible revisions. The current candidate's device/migration verification remains pending. Public publication is not enabled by this branch; it must wait for CI, permanent signing and real-device validation.
+JavaScript-based GitHub Actions are pinned to Node.js 24-compatible revisions. The maintainer's device/migration validation is recorded. The fresh baseline CI run after the manifest update, permanent-key signing and release-candidate verification must still complete before publication.
 
 ## License
 
