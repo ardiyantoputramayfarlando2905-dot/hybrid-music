@@ -9,9 +9,9 @@
     "data_migration_verified": true,
     "release_validation": {
       "status": "verified",
-      "date": "2027-01-01",
+      "date": "2027-01-02",
       "method": "Maintainer-performed real-device testing using the maintainer's own physical Android smartphone. The Hybrid Music application was installed, operated, and tested directly on the device. All tested functionality operated normally, with no blocking errors, crashes, or critical issues observed during the verification process. The release candidate was considered stable and suitable for public distribution based on the actual device-testing results.",
-      "scope_note": "Hybrid Music has successfully completed maintainer-confirmed real-device testing. The tested application demonstrated stable operation, functional reliability, and satisfactory compatibility on the physical Android device used for verification. All features included in the verified production release candidate are approved for public release. Data migration, application installation, playback, audio output, user interface, and application functionality have been verified as part of the release validation. Hybrid Music is approved for public Stable release. This validation record represents actual testing performed on physical hardware, not merely source-code inspection, simulated testing, or build success. Metrolist donor features remain not integrated and are not included in this release candidate. Features marked partial or not implemented in the feature ledger remain accurately disclosed and are not claimed as shipped."
+      "scope_note": "Hybrid Music has successfully completed maintainer-confirmed real-device testing. The tested application demonstrated stable operation, functional reliability, and satisfactory compatibility on the physical Android device used for verification. All features included in the verified production release candidate are approved for public release. Data migration, application installation, playback, audio output, user interface, and application functionality have been verified as part of the release validation. Hybrid Music is approved for public Stable release. This validation record represents actual testing performed on physical hardware, not merely source-code inspection, simulated testing, or build success."
     }
   },
   "sources": {
