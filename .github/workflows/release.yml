@@ -4,15 +4,15 @@ on:
   workflow_dispatch:
     inputs:
       release_version:
-        description: "Hybrid Music version without v (example: 7.1.3)"
+        description: "Hybrid Music version without v (example: 7.1.6)"
         required: true
         type: string
-        default: "7.1.5"
+        default: "7.1.6"
       version_code:
         description: "Android versionCode; must be higher than the installed Hybrid Music version"
         required: true
         type: number
-        default: 167
+        default: 168
       release_mode:
         description: "Build a signed candidate first, or publish after device testing"
         required: true
@@ -69,8 +69,8 @@ jobs:
             echo "::error::Invalid release_version."
             exit 1
           fi
-          if [[ ! "$VERSION_CODE" =~ ^[0-9]+$ ]] || (( VERSION_CODE < 167 )); then
-            echo "::error::version_code must be at least 167 and greater than the previous Hybrid Music release (166)."
+          if [[ ! "$VERSION_CODE" =~ ^[0-9]+$ ]] || (( VERSION_CODE < 168 )); then
+            echo "::error::version_code must be at least 168 and greater than the previous Hybrid Music release (167)."
             exit 1
           fi
           if [[ "$RELEASE_MODE" == "publish" && "$CONFIRM_DEVICE_TESTED" != "true" ]]; then
@@ -439,7 +439,7 @@ jobs:
           - Release channel: $release_channel
 
           ## Summary
-          Hybrid Music 7.1.5 brings Replay listening activity, playlist-file import, richer lyrics and lock-screen controls, and more accurate audio-output reporting. It also adds search, appearance, updater, and interaction refinements. Hardware- and provider-dependent behavior is described in the scope notes below.
+          Hybrid Music 7.1.6 adds the Home Daily Streak progress card and records the maintainer-confirmed real-device validation for this release candidate. It also retains the Replay, playlist-file import, lyrics, lock-screen, search, appearance, updater, and audio-output refinements. Hardware- and provider-dependent behavior is described in the scope notes below.
 
           ### New Features
           - **Home and Replay daily streaks:** current and best streaks, today's 10-minute progress on Home, and a Sunday-first listening calendar. A day qualifies after at least 10 minutes of audible playback; paused, buffering, or muted playback does not count.
