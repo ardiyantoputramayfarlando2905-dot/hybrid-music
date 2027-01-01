@@ -60,7 +60,7 @@ The baseline CI workflow uses a temporary key. Its APK cannot update an installa
 
 Run the manual workflow on `main`, using a version and versionCode higher than the latest public release. Choose `publish` and confirm that the exact build was tested on a real Android device. Leave `prerelease` disabled for a stable public release. For a pre-release, use a distinct version such as `7.1.6-beta1` and enable `prerelease`.  The in-app updater's Stable / Pre-release / Both preference determines which published channel is checked.
 
-The release workflow reads `integration/feature-map.json`. Its `release_ready` and `data_migration_verified` flags are true, and its maintainer-performed real-device validation record is dated `2027-01-01`. The publish gate also checks that the record identifies physical Android real-device testing and explicitly keeps unintegrated Metrolist donor features out of the release scope. The workflow still requires the explicit device-test confirmation input and a valid permanent signing key.
+The release workflow reads `integration/feature-map.json`. Its `release_ready` and `data_migration_verified` flags are true, and its maintainer-performed real-device validation record is dated `2027-01-02`. The publish gate checks the physical Android real-device attestation and verifies from the feature ledger that Metrolist donor features remain excluded from this release. The workflow still requires the explicit device-test confirmation input and a valid permanent signing key.
 
 The workflow publishes APK variants, the source archive, checksums, build details and license notices. Ordinary pushes and pull requests never publish a release.
 
