@@ -1,6 +1,6 @@
 # Candidate testing status
 
-The latest public release verified from GitHub is **v7.1.4 / versionCode 166**. This branch targets the next candidate, **v7.1.5 / versionCode 167**. It is not published, and its release gates remain pending.
+The latest public release verified from GitHub is **v7.1.5 / versionCode 167**. The next Stable candidate is **v7.1.6 / versionCode 168**. The maintainer reports completing physical Android-device testing on **2027-01-01**, with all tested functionality operating normally and no blocking errors, crashes, or critical issues observed. The attestation is recorded in `integration/feature-map.json`. Permanent-key signing and the release workflow's signed-candidate checks remain separate release steps.
 
 ## Checks required for the candidate
 
@@ -11,7 +11,7 @@ The latest public release verified from GitHub is **v7.1.4 / versionCode 166**. 
 - Run shared JVM and Android unit tests through the baseline GitHub Actions workflow.
 - Build the production APK and verify the application ID, versionName/versionCode, APK alignment, signature and SHA-256.
 - Verify the permanent signing certificate against the latest public release. A baseline artifact signed with a temporary CI key is not an installable upgrade for users of the permanent release key.
-- Install the exact candidate on physical Android hardware and test existing data migration before any public publishing gate is opened.
+- Install the permanent-key-signed candidate on physical Android hardware and verify upgrade/data migration over the existing public installation before publishing. The baseline CI artifact uses a temporary key and cannot update an installation signed by the permanent release key.
 
 ## Regression coverage added or extended
 
@@ -37,6 +37,6 @@ Verify SearchField magnifier/clear press-squash, placeholder fade, clear-button 
 
 ## Current results and limits
 
-The v7.1.5 candidate has not yet completed its own GitHub Actions checks, production APK build, permanent-key signature verification, physical installation, upgrade/data-migration test or hardware audio-route checks. The v7.1.4 published release's previous green checks do not validate this branch.
+The maintainer-confirmed physical-device validation dated 2027-01-01 is recorded for the candidate source. The source audit and production build passed on commit `2a98356`; the subsequent manifest update on commit `9cbbf63` triggered a fresh baseline CI run. Permanent-key signing, certificate comparison against v7.1.5, and verification of the permanent-key-signed upgrade package remain part of the release workflow.
 
-No Stable release is created by this branch. The release workflow defaults to candidate mode and still requires the exact candidate to pass the tests above. Physical device validation must be recorded independently from CI; an automated build cannot attest that the Vivo V23e, USB DAC or other device routes have been tested.
+No Stable release is created by an ordinary push. The release workflow defaults to candidate mode; public publishing requires the manifest gate, the explicit device-test confirmation, the existing permanent signing certificate, and a version/versionCode higher than v7.1.5 / 167. CI does not replace the maintainer's physical-device validation.
