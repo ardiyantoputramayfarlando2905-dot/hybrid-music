@@ -25,7 +25,7 @@ on:
         type: boolean
         default: false
       confirm_device_tested:
-        description: "For publish mode: confirm this exact candidate was tested on a real Android device"
+        description: "For publish mode: confirm the signed candidate for this source commit and version was tested on a real Android device"
         required: true
         type: boolean
         default: false
