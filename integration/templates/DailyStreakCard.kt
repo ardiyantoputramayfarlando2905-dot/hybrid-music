@@ -30,7 +30,6 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.stats.ListeningStreak
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -41,7 +40,7 @@ internal fun DailyStreakCard(streak: ListeningStreak, dark: Boolean) {
     val isIndonesian = Locale.getDefault().language == "id"
     val streakLabel = if (isIndonesian) "hari beruntun" else "day streak"
     val bestLabel = if (isIndonesian) "Terbaik" else "Best"
-    val today = LocalDate.now(ZoneId.systemDefault())
+    val today = streak.today
     val goalReachedToday = today in streak.recentActiveDays
     val reduceMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val flameScale by animateFloatAsState(

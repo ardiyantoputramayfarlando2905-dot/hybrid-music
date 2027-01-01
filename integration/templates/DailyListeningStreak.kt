@@ -6,10 +6,13 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 
-/** A streak computed from days with at least one minute of audible listening. */
+/** A streak computed from days with at least ten minutes of audible listening. */
 data class ListeningStreak(
     val currentDays: Int,
     val longestDays: Int,
+    /** Current local-calendar-day listening accumulated by the playback recorder. */
+    val today: LocalDate,
+    val todayListenedMs: Long,
     /** A Sunday-first, complete calendar grid covering the last 35 days and the current week. */
     val recentDays: List<LocalDate>,
     /** Days in [recentDays] that met the daily listening threshold. */
@@ -22,6 +25,7 @@ internal fun qualifiesForDailyStreak(listenedMs: Long): Boolean =
 internal fun calculateListeningStreak(
     activeDays: Set<LocalDate>,
     today: LocalDate,
+    todayListenedMs: Long = 0L,
 ): ListeningStreak {
     val validDays = activeDays.filterTo(HashSet()) { !it.isAfter(today) }
     val currentAnchor = if (today in validDays) today else today.minusDays(1)
@@ -50,6 +54,8 @@ internal fun calculateListeningStreak(
     return ListeningStreak(
         currentDays = current,
         longestDays = longest,
+        today = today,
+        todayListenedMs = todayListenedMs.coerceAtLeast(0L),
         recentDays = recent,
         recentActiveDays = recent.filterTo(HashSet()) { it in validDays },
     )

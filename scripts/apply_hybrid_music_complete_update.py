@@ -174,6 +174,11 @@ def patch_daily_streak(root: Path) -> None:
         "ListeningRecorderAudibleTest.kt",
         "app/src/test/java/com/music/bitchord/data/stats/ListeningRecorderAudibleTest.kt",
     )
+    copy_template(
+        root,
+        "HomeDailyStreakCard.kt",
+        "sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/screens/HomeDailyStreakCard.kt",
+    )
 
     stats_path = root / "app/src/main/java/com/music/bitchord/data/stats/ListeningStats.kt"
     stats = stats_path.read_text(encoding="utf-8")
@@ -189,18 +194,21 @@ def patch_daily_streak(root: Path) -> None:
         withContext(Dispatchers.IO) {
             flushAndAwait()
             val activeDays = HashSet<LocalDate>()
+            var todayListenedMs = 0L
             allMonths().forEach { month ->
                 bucketsOf(month).forEach { bucket ->
                     val bucketMonth = runCatching { YearMonth.parse(bucket.month) }.getOrNull()
                         ?: month
                     bucket.days.forEach { (day, listenedMs) ->
-                        if (qualifiesForDailyStreak(listenedMs)) {
-                            runCatching { bucketMonth.atDay(day) }.getOrNull()?.let(activeDays::add)
+                        val localDay = runCatching { bucketMonth.atDay(day) }.getOrNull()
+                        if (localDay != null) {
+                            if (localDay == today) todayListenedMs += listenedMs.coerceAtLeast(0L)
+                            if (qualifiesForDailyStreak(listenedMs)) activeDays.add(localDay)
                         }
                     }
                 }
             }
-            calculateListeningStreak(activeDays, today)
+            calculateListeningStreak(activeDays, today, todayListenedMs)
         }
 
     /** Every month with a file, oldest first. */
@@ -210,7 +218,7 @@ def patch_daily_streak(root: Path) -> None:
     stats = replace_once(
         stats,
         "object ListeningStats {\n",
-        "object ListeningStats {\n\n    internal const val MIN_STREAK_LISTENING_MS = 60_000L\n",
+        "object ListeningStats {\n\n    internal const val MIN_STREAK_LISTENING_MS = 10 * 60_000L\n",
         "daily streak one-minute threshold",
     )
     stats_path.write_text(stats, encoding="utf-8")
@@ -334,6 +342,95 @@ def patch_daily_streak(root: Path) -> None:
         "Replay daily streak card placement",
     )
     replay_path.write_text(replay, encoding="utf-8")
+
+    # Home uses the same persisted ListeningStats ledger and PlaybackService
+    # recorder as Replay. This coroutine refreshes presentation state only.
+    home_path = root / "sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/screens/HomeScreen.kt"
+    home = home_path.read_text(encoding="utf-8")
+    home = replace_once(
+        home,
+        "    onSantaCapTap: (() -> Unit)? = null,\n) {",
+        "    onSantaCapTap: (() -> Unit)? = null,\n"
+        "    dailyStreak: HomeDailyStreakState? = null,\n) {",
+        "Home Daily Streak parameter",
+    )
+    home = replace_once(
+        home,
+        """            if (title != null) {
+                item { HomeTitle(title, replayYear, onSantaCapTap = capTap) }
+            }
+""",
+        """            if (title != null) {
+                item { HomeTitle(title, replayYear, onSantaCapTap = capTap) }
+            }
+            if (!chipFeed && dailyStreak != null) {
+                item(key = "home-daily-streak") {
+                    HomeDailyStreakCard(
+                        state = dailyStreak,
+                        modifier = Modifier.padding(horizontal = PAGE_GUTTER).padding(bottom = 14.dp),
+                    )
+                }
+            }
+""",
+        "insert Home streak card",
+    )
+    home_path.write_text(home, encoding="utf-8")
+
+    main_activity_path = root / "app/src/main/java/com/music/bitchord/MainActivity.kt"
+    main_activity = main_activity_path.read_text(encoding="utf-8")
+    main_activity = replace_once(
+        main_activity,
+        """    LaunchedEffect(currentFeed) {
+        if (currentFeed == MainViewModel.Feed.HOME) viewModel.onHomeShown()
+        // Likewise for Library: a playlist created or a song liked since it
+        // was last fetched is a change to exactly this page.
+        if (currentFeed == MainViewModel.Feed.LIBRARY) viewModel.onLibraryShown()
+    }
+""",
+        """    LaunchedEffect(currentFeed) {
+        if (currentFeed == MainViewModel.Feed.HOME) viewModel.onHomeShown()
+        // Likewise for Library: a playlist created or a song liked since it
+        // was last fetched is a change to exactly this page.
+        if (currentFeed == MainViewModel.Feed.LIBRARY) viewModel.onLibraryShown()
+    }
+
+    var homeDailyStreak by remember {
+        mutableStateOf<com.music.bitchord.data.stats.ListeningStreak?>(null)
+    }
+    LaunchedEffect(currentFeed) {
+        if (currentFeed == MainViewModel.Feed.HOME) {
+            while (true) {
+                runCatching { com.music.bitchord.data.stats.ListeningStats.streak() }
+                    .onSuccess { homeDailyStreak = it }
+                // PlaybackService's recorder is the only audible-time counter.
+                kotlinx.coroutines.delay(30_000L)
+            }
+        } else {
+            homeDailyStreak = null
+        }
+    }
+    val homeDailyStreakUi = homeDailyStreak?.let { streak ->
+        com.music.bitchord.ui.screens.HomeDailyStreakState(
+            currentDays = streak.currentDays,
+            longestDays = streak.longestDays,
+            today = streak.today,
+            todayListenedMs = streak.todayListenedMs,
+            dailyGoalMs = com.music.bitchord.data.stats.ListeningStats.MIN_STREAK_LISTENING_MS,
+            recentDays = streak.recentDays,
+            recentActiveDays = streak.recentActiveDays,
+        )
+    }
+""",
+        "Home streak state and progress refresh",
+    )
+    main_activity = replace_once(
+        main_activity,
+        "                                    replayYear = replayYearBadge,\n",
+        "                                    replayYear = replayYearBadge,\n"
+        "                                    dailyStreak = homeDailyStreakUi,\n",
+        "pass Home streak data",
+    )
+    main_activity_path.write_text(main_activity, encoding="utf-8")
 
 def patch_recap_branding(root: Path) -> None:
     poster_path = root / "app/src/main/java/com/music/bitchord/ui/replay/ReplayPoster.kt"

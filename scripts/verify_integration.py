@@ -373,6 +373,7 @@ def main() -> int:
         "integration/templates/DailyListeningStreak.kt",
         "integration/templates/DailyListeningStreakTest.kt",
         "integration/templates/DailyStreakCard.kt",
+        "integration/templates/HomeDailyStreakCard.kt",
         "integration/templates/ListeningRecorderAudibleTest.kt",
     ):
         require((ROOT / template).is_file(), f"complete update template is missing {template}")
@@ -391,7 +392,8 @@ def main() -> int:
         "keepsYesterdayStreakAliveBeforeTodaysFirstListen" in streak_tests
         and "resetsAfterMissedDayAndIgnoresFutureDates" in streak_tests
         and "calendarIsSundayFirstAndIncludesToday" in streak_tests
-        and "dailyGoalRequiresAtLeastSixtySeconds" in streak_tests,
+        and "dailyGoalRequiresAtLeastTenMinutes" in streak_tests
+        and "returnsTodaysAccumulatedListeningForHomeProgress" in streak_tests,
         "daily streak boundary, calendar and one-minute threshold regressions must be covered",
     )
     audible_tests = (
@@ -431,6 +433,8 @@ def main() -> int:
         "def patch_daily_streak(root: Path)" in complete_patch
         and "ListeningRecorder.shouldRecordAudiblePlayback" in complete_patch
         and "DailyStreakCard.kt" in complete_patch
+        and "HomeDailyStreakCard.kt" in complete_patch
+        and "HomeDailyStreakState" in complete_patch
         and "ReplayStories.kt" in complete_patch,
         "complete patch must extend the existing audible recorder, streak and Replay branding",
     )

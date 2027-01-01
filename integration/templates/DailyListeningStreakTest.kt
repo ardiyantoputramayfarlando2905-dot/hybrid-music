@@ -51,9 +51,18 @@ class DailyListeningStreakTest {
     }
 
     @Test
-    fun dailyGoalRequiresAtLeastSixtySeconds() {
-        assertFalse(qualifiesForDailyStreak(59_999L))
-        assertTrue(qualifiesForDailyStreak(60_000L))
-        assertTrue(qualifiesForDailyStreak(60_001L))
+    fun dailyGoalRequiresAtLeastTenMinutes() {
+        assertFalse(qualifiesForDailyStreak(599_999L))
+        assertTrue(qualifiesForDailyStreak(600_000L))
+        assertTrue(qualifiesForDailyStreak(600_001L))
+    }
+
+    @Test
+    fun returnsTodaysAccumulatedListeningForHomeProgress() {
+        val today = LocalDate.of(2026, 12, 30)
+        val result = calculateListeningStreak(emptySet(), today, todayListenedMs = 9 * 60_000L)
+        assertEquals(today, result.today)
+        assertEquals(9 * 60_000L, result.todayListenedMs)
+        assertEquals(0, result.currentDays)
     }
 }

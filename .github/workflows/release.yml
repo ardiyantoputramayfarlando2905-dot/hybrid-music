@@ -442,7 +442,7 @@ jobs:
           Hybrid Music 7.1.5 brings Replay listening activity, playlist-file import, richer lyrics and lock-screen controls, and more accurate audio-output reporting. It also adds search, appearance, updater, and interaction refinements. Hardware- and provider-dependent behavior is described in the scope notes below.
 
           ### New Features
-          - **Replay daily streaks:** current and best streaks with a Sunday-first listening calendar. A day qualifies after at least 60 seconds of audible playback; paused, buffering, or muted playback does not count.
+          - **Home and Replay daily streaks:** current and best streaks, today's 10-minute progress on Home, and a Sunday-first listening calendar. A day qualifies after at least 10 minutes of audible playback; paused, buffering, or muted playback does not count.
           - **Playlist-file import:** choose CSV, M3U, or M3U8 files and match their entries through Hybrid Music's existing playlist flow.
           - **Synced lyrics tools:** edit and import/export LRC files, insert the current playback timestamp, save custom timed lyrics per track, and jump to marked or repeated sections with the Ke Reff action.
           - **Lock-screen styles:** choose Cinema, Vinyl, Poster, Minimal, or Giant, or create a Custom layout using clock and artwork settings.
