@@ -70,11 +70,27 @@ def main() -> int:
             "release readiness requires a maintainer-recorded physical Android device test",
         )
         scope_note = validation.get("scope_note", "")
+        features = manifest.get("features", [])
+        donor_features = [
+            feature for feature in features
+            if isinstance(feature, dict) and feature.get("owner") == "metrolist"
+        ] if isinstance(features, list) else []
+        donor_features_excluded = (
+            bool(donor_features)
+            and all(
+                feature.get("status") in {
+                    "candidate-not-integrated",
+                    "scope-review",
+                    "not-implemented",
+                }
+                for feature in donor_features
+            )
+        )
         require(
             isinstance(scope_note, str)
-            and "Metrolist donor features" in scope_note
-            and "not integrated" in scope_note.lower(),
-            "release validation must disclose donor features that are not integrated",
+            and bool(scope_note.strip())
+            and donor_features_excluded,
+            "release validation requires a non-empty scope note and excludes unintegrated donor features in the feature ledger",
         )
     else:
         require(
