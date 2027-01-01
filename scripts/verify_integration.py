@@ -361,7 +361,7 @@ def main() -> int:
         "PlaylistFileImporter.parse",
         "ActivityResultContracts.OpenDocument",
         "patch_daily_streak(root)",
-        "MIN_STREAK_LISTENING_MS = 60_000L",
+        "MIN_STREAK_LISTENING_MS = 10 * 60_000L",
         "calculateListeningStreak(activeDays, today)",
         "patch_recap_branding(root)",
         'canvas.drawText("Hybrid Music"',
