@@ -362,7 +362,7 @@ def main() -> int:
         "ActivityResultContracts.OpenDocument",
         "patch_daily_streak(root)",
         "MIN_STREAK_LISTENING_MS = 10 * 60_000L",
-        "calculateListeningStreak(activeDays, today)",
+        "calculateListeningStreak(activeDays, today, todayListenedMs)",
         "patch_recap_branding(root)",
         'canvas.drawText("Hybrid Music"',
     ):
