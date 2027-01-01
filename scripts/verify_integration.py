@@ -441,9 +441,9 @@ def main() -> int:
 
     release_workflow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
     for token in (
-        'default: "7.1.5"',
-        "default: 167",
-        "VERSION_CODE < 167",
+        'default: "7.1.6"',
+        "default: 168",
+        "VERSION_CODE < 168",
         "Release date (UTC): $release_date",
         "Release channel: $release_channel",
         "### New Features",
