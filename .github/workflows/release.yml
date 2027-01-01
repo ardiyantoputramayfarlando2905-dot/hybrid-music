@@ -101,6 +101,22 @@ jobs:
           method = validation.get("method", "")
           scope_note = validation.get("scope_note", "")
           validation_date = validation.get("date", "")
+          features = manifest.get("features", [])
+          donor_features = [
+              feature for feature in features
+              if isinstance(feature, dict) and feature.get("owner") == "metrolist"
+          ] if isinstance(features, list) else []
+          donor_features_excluded = (
+              bool(donor_features)
+              and all(
+                  feature.get("status") in {
+                      "candidate-not-integrated",
+                      "scope-review",
+                      "not-implemented",
+                  }
+                  for feature in donor_features
+              )
+          )
           try:
               date.fromisoformat(validation_date)
               valid_date = True
@@ -113,8 +129,8 @@ jobs:
               and "real-device" in method.lower()
               and "physical android" in method.lower()
               and isinstance(scope_note, str)
-              and "Metrolist donor features" in scope_note
-              and "not integrated" in scope_note.lower()
+              and bool(scope_note.strip())
+              and donor_features_excluded
           )
           allowed = (
               app.get("release_ready") is True
