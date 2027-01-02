@@ -1,8 +1,5 @@
 package com.music.bitchord.ui.replay
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,9 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.LocalFireDepartment
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,13 +17,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.stats.ListeningStreak
+import com.music.bitchord.data.stats.StreakFireState
+import com.music.bitchord.ui.screens.StreakFireGlyph
 import java.time.DayOfWeek
-import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -42,15 +37,26 @@ internal fun DailyStreakCard(streak: ListeningStreak, dark: Boolean) {
     val bestLabel = if (isIndonesian) "Terbaik" else "Best"
     val today = streak.today
     val goalReachedToday = today in streak.recentActiveDays
+    val fireAnimationEnabled by AppSettings.dailyStreakFireAnimation.collectAsStateWithLifecycle()
     val reduceMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val flameScale by animateFloatAsState(
-        targetValue = if (goalReachedToday) 1.12f else 1f,
-        animationSpec = if (reduceMotion) snap() else spring(
-            dampingRatio = 0.52f,
-            stiffness = 420f,
-        ),
-        label = "dailyStreakFlame",
-    )
+    val statusText = when (streak.fireState) {
+        StreakFireState.NO_STREAK -> if (isIndonesian) "Dengarkan 10 menit untuk menyalakan api pertamamu." else "Listen for 10 minutes to start your first streak."
+        StreakFireState.ACTIVE -> if (goalReachedToday) {
+            if (isIndonesian) "Target mendengarkan hari ini tercapai" else "Today's listening goal reached"
+        } else {
+            if (isIndonesian) "Dengarkan 10 menit untuk menjaga api tetap menyala" else "Listen for 10 minutes to keep the fire alive"
+        }
+        StreakFireState.ASH -> if (isIndonesian) {
+            "Api menjadi abu. Dengarkan 10 menit untuk memulihkan streak."
+        } else {
+            "Your fire is ash. Listen for 10 minutes to recover your streak."
+        }
+        StreakFireState.RESET -> if (isIndonesian) {
+            "Streak dimulai kembali setelah melewati batas pemulihan."
+        } else {
+            "Your streak has reset after the recovery window."
+        }
+    }
     val weekDays = listOf(
         DayOfWeek.SUNDAY,
         DayOfWeek.MONDAY,
@@ -70,16 +76,10 @@ internal fun DailyStreakCard(streak: ListeningStreak, dark: Boolean) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = Icons.Rounded.LocalFireDepartment,
-                contentDescription = null,
-                tint = active,
-                modifier = Modifier
-                    .size(24.dp)
-                    .graphicsLayer {
-                        scaleX = flameScale
-                        scaleY = flameScale
-                    },
+            StreakFireGlyph(
+                fireState = streak.fireState.name,
+                animationEnabled = fireAnimationEnabled && !reduceMotion,
+                modifier = Modifier.size(28.dp),
             )
             Text(
                 text = "${streak.currentDays}  $streakLabel",
@@ -93,6 +93,11 @@ internal fun DailyStreakCard(streak: ListeningStreak, dark: Boolean) {
                 color = foreground.copy(alpha = 0.65f),
             )
         }
+        Text(
+            text = statusText,
+            style = MaterialTheme.typography.bodySmall,
+            color = foreground.copy(alpha = 0.70f),
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -104,7 +109,7 @@ internal fun DailyStreakCard(streak: ListeningStreak, dark: Boolean) {
                     style = MaterialTheme.typography.labelSmall,
                     color = foreground.copy(alpha = 0.55f),
                     modifier = Modifier.size(24.dp),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    textAlign = TextAlign.Center,
                 )
             }
         }
@@ -135,11 +140,7 @@ internal fun DailyStreakCard(streak: ListeningStreak, dark: Boolean) {
                                 Text(
                                     text = day.dayOfMonth.toString(),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (isActive) {
-                                        MaterialTheme.colorScheme.onPrimary
-                                    } else {
-                                        foreground.copy(alpha = 0.72f)
-                                    },
+                                    color = if (isActive) MaterialTheme.colorScheme.onPrimary else foreground.copy(alpha = 0.72f),
                                 )
                             }
                         }

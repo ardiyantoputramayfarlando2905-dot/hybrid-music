@@ -390,6 +390,7 @@ def main() -> int:
         "integration/templates/DailyListeningStreakTest.kt",
         "integration/templates/DailyStreakCard.kt",
         "integration/templates/HomeDailyStreakCard.kt",
+        "integration/templates/StreakFireGlyph.kt",
         "integration/templates/ListeningRecorderAudibleTest.kt",
     ):
         require((ROOT / template).is_file(), f"complete update template is missing {template}")
@@ -409,8 +410,20 @@ def main() -> int:
         and "resetsAfterMissedDayAndIgnoresFutureDates" in streak_tests
         and "calendarIsSundayFirstAndIncludesToday" in streak_tests
         and "dailyGoalRequiresAtLeastTenMinutes" in streak_tests
-        and "returnsTodaysAccumulatedListeningForHomeProgress" in streak_tests,
-        "daily streak boundary, calendar and one-minute threshold regressions must be covered",
+        and "returnsTodaysAccumulatedListeningForHomeProgress" in streak_tests
+        and "turnsToAshOnThirdInactiveCalendarDayAndKeepsPreviousCount" in streak_tests
+        and "fireRemainsRecoverableThroughSixthInactiveCalendarDay" in streak_tests
+        and "tenMinuteRecoveryRestoresFireAndPreservesPriorStreakCount" in streak_tests
+        and "resetsOnSeventhInactiveCalendarDay" in streak_tests
+        and "listeningAfterFullResetStartsFromOne" in streak_tests,
+        "daily streak ten-minute, calendar, ash, recovery and reset regressions must be covered",
+    )
+    require(
+        "dailyStreakFireAnimation" in complete_patch
+        and "setDailyStreakFireAnimation" in complete_patch
+        and "dailyStreakFireAnimationEnabled" in complete_patch
+        and "StreakFireGlyph.kt" in complete_patch,
+        "Daily Streak animation must use a shared glyph and a persisted Home control",
     )
     audible_tests = (
         ROOT / "integration/templates/ListeningRecorderAudibleTest.kt"

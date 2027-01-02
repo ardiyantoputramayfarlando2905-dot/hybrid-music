@@ -317,7 +317,7 @@
       "owner": "hybrid",
       "status": "partial",
       "implementation": "scripts/apply_hybrid_music_complete_update.py",
-      "reason": "Uses the existing ListeningStats monthly buckets and single ListeningRecorder progress sampler; it adds Home current/best streak, today's accumulated progress toward a 10-minute audible-playback goal, and a 35–42-day Sunday-first calendar with device-local dates and yesterday grace. Home reads the persisted ledger and does not count playback itself. The sampler excludes paused/buffering playback, zero app volume, zero Android media-stream volume and zero remote-receiver volume. No dedicated streak backend endpoint is present, so streak persistence remains local. Android CI and physical audio-route behavior still require verification."
+      "reason": "Uses the existing ListeningStats monthly buckets and single ListeningRecorder progress sampler. Each local calendar date qualifies after 10 minutes of audible playback. The flame remains active for date gaps 0–2, turns to ash on days 3–6 while preserving the count, recovers after a new 10-minute qualifying listening day, and resets from day 7. It retains current/best counts and a 35–42-day Sunday-first calendar. Playback excludes paused/buffering periods, zero app volume, Android media-stream mute and zero-volume remote receivers. Home exposes a persistent Daily Streak fire-animation switch; Reduce Motion suppresses animation without affecting tracking. Streak data remains local in ListeningStats. Generated Android CI and physical-device visual/audio-route validation remain pending."
     },
     {
       "id": "hybrid-global-liquid-glass-enhancement",
