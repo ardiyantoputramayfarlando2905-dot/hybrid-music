@@ -180,6 +180,47 @@ def patch_daily_streak(root: Path) -> None:
         "sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/screens/HomeDailyStreakCard.kt",
     )
 
+    copy_template(
+        root,
+        "StreakFireGlyph.kt",
+        "sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/screens/StreakFireGlyph.kt",
+    )
+
+    settings_path = root / "app/src/main/java/com/music/bitchord/data/settings/AppSettings.kt"
+    settings = settings_path.read_text(encoding="utf-8")
+    settings = replace_once(
+        settings,
+        "    val reduceAnimation = MutableStateFlow(false)\n",
+        "    val reduceAnimation = MutableStateFlow(false)\n"
+        "    val dailyStreakFireAnimation = MutableStateFlow(true)\n",
+        "persisted Daily Streak fire animation setting",
+    )
+    settings = replace_once(
+        settings,
+        "        reduceAnimation.value = prefs.getBoolean(KEY_REDUCE_ANIMATION, false)\n",
+        "        reduceAnimation.value = prefs.getBoolean(KEY_REDUCE_ANIMATION, false)\n"
+        "        dailyStreakFireAnimation.value = prefs.getBoolean(KEY_DAILY_STREAK_FIRE_ANIMATION, true)\n",
+        "read Daily Streak fire animation setting",
+    )
+    settings = replace_once(
+        settings,
+        "    fun setOnboardingComplete() {\n",
+        "    fun setDailyStreakFireAnimation(value: Boolean) {\n"
+        "        dailyStreakFireAnimation.value = value\n"
+        "        prefs.edit().putBoolean(KEY_DAILY_STREAK_FIRE_ANIMATION, value).apply()\n"
+        "    }\n\n"
+        "    fun setOnboardingComplete() {\n",
+        "save Daily Streak fire animation setting",
+    )
+    settings = replace_once(
+        settings,
+        '    private const val KEY_REDUCE_ANIMATION = "reduce_animation"\n',
+        '    private const val KEY_REDUCE_ANIMATION = "reduce_animation"\n'
+        '    private const val KEY_DAILY_STREAK_FIRE_ANIMATION = "daily_streak_fire_animation"\n',
+        "Daily Streak fire animation preference key",
+    )
+    settings_path.write_text(settings, encoding="utf-8")
+
     stats_path = root / "app/src/main/java/com/music/bitchord/data/stats/ListeningStats.kt"
     stats = stats_path.read_text(encoding="utf-8")
     stats = replace_once(
@@ -187,7 +228,7 @@ def patch_daily_streak(root: Path) -> None:
         "    /** Every month with a file, oldest first. */\n",
         """    /**
      * The current and longest daily listening streak, from the same day totals
-     * used by Replay. One day counts after at least one minute of audible music.
+     * used by Replay. A day qualifies after ten minutes of audible music.
      * This includes merged peer buckets because Replay reads those too.
      */
     suspend fun streak(today: LocalDate = todayInListeningTimeZone()): ListeningStreak =
@@ -351,8 +392,11 @@ def patch_daily_streak(root: Path) -> None:
         home,
         "    onSantaCapTap: (() -> Unit)? = null,\n) {",
         "    onSantaCapTap: (() -> Unit)? = null,\n"
-        "    dailyStreak: HomeDailyStreakState? = null,\n) {",
-        "Home Daily Streak parameter",
+        "    dailyStreak: HomeDailyStreakState? = null,\n"
+        "    dailyStreakFireAnimationEnabled: Boolean = true,\n"
+        "    dailyStreakReduceMotion: Boolean = false,\n"
+        "    onDailyStreakFireAnimationChanged: (Boolean) -> Unit = {},\n) {",
+        "Home Daily Streak parameter and fire animation controls",
     )
     home = replace_once(
         home,
@@ -368,6 +412,9 @@ def patch_daily_streak(root: Path) -> None:
                     HomeDailyStreakCard(
                         state = dailyStreak,
                         modifier = Modifier.padding(horizontal = PAGE_GUTTER).padding(bottom = 14.dp),
+                        fireAnimationEnabled = dailyStreakFireAnimationEnabled,
+                        reduceMotion = dailyStreakReduceMotion,
+                        onFireAnimationChanged = onDailyStreakFireAnimationChanged,
                     )
                 }
             }
@@ -394,6 +441,8 @@ def patch_daily_streak(root: Path) -> None:
         if (currentFeed == MainViewModel.Feed.LIBRARY) viewModel.onLibraryShown()
     }
 
+    val dailyStreakFireAnimationEnabled by com.music.bitchord.data.settings.AppSettings.dailyStreakFireAnimation.collectAsStateWithLifecycle()
+    val dailyStreakReduceMotion by com.music.bitchord.data.settings.AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     var homeDailyStreak by remember {
         mutableStateOf<com.music.bitchord.data.stats.ListeningStreak?>(null)
     }
@@ -418,6 +467,8 @@ def patch_daily_streak(root: Path) -> None:
             dailyGoalMs = com.music.bitchord.data.stats.ListeningStats.MIN_STREAK_LISTENING_MS,
             recentDays = streak.recentDays,
             recentActiveDays = streak.recentActiveDays,
+            fireState = streak.fireState.name,
+            inactiveDays = streak.inactiveDays,
         )
     }
 """,
@@ -427,8 +478,13 @@ def patch_daily_streak(root: Path) -> None:
         main_activity,
         "                                    replayYear = replayYearBadge,\n",
         "                                    replayYear = replayYearBadge,\n"
-        "                                    dailyStreak = homeDailyStreakUi,\n",
-        "pass Home streak data",
+        "                                    dailyStreak = homeDailyStreakUi,\n"
+        "                                    dailyStreakFireAnimationEnabled = dailyStreakFireAnimationEnabled,\n"
+        "                                    dailyStreakReduceMotion = dailyStreakReduceMotion,\n"
+        "                                    onDailyStreakFireAnimationChanged = { enabled ->\n"
+        "                                        com.music.bitchord.data.settings.AppSettings.setDailyStreakFireAnimation(enabled)\n"
+        "                                    },\n",
+        "pass Home streak data and connect persistent fire-animation setting",
     )
     main_activity_path.write_text(main_activity, encoding="utf-8")
 
