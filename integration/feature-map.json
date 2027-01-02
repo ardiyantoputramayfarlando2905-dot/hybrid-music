@@ -292,7 +292,7 @@
       "owner": "hybrid",
       "status": "partial",
       "implementation": "scripts/apply_hybrid_music_whats_new.py",
-      "reason": "Adds version-aware first-launch release notes after upgrades, persistent dismissal, fallback copy, and a release-history view using the existing updater's GitHub Releases feed. The generated app source still requires Android build, unit-test, installer and device verification."
+      "reason": "Adds version-aware first-launch release notes after upgrades, persistent dismissal, fallback copy, and a release-history view using the existing updater's GitHub Releases feed. The generated application passed the baseline Android production build in run #172; dedicated unit, installer and updater-flow verification remain outstanding."
     },
     {
       "id": "hybrid-floating-island",
@@ -317,7 +317,7 @@
       "owner": "hybrid",
       "status": "partial",
       "implementation": "scripts/apply_hybrid_music_complete_update.py",
-      "reason": "Uses the existing ListeningStats monthly buckets and single ListeningRecorder progress sampler. Each local calendar date qualifies after 10 minutes of audible playback. The flame remains active for date gaps 0–2, turns to ash on days 3–6 while preserving the count, recovers after a new 10-minute qualifying listening day, and resets from day 7. It retains current/best counts and a 35–42-day Sunday-first calendar. Playback excludes paused/buffering periods, zero app volume, Android media-stream mute and zero-volume remote receivers. Home exposes a persistent Daily Streak fire-animation switch; Reduce Motion suppresses animation without affecting tracking. Streak data remains local in ListeningStats. Generated Android CI and physical-device visual/audio-route validation remain pending."
+      "reason": "Uses the existing ListeningStats monthly buckets and single ListeningRecorder progress sampler. Each local calendar date qualifies after 10 minutes of audible playback. The flame remains active for date gaps 0–2, turns to ash on days 3–6 while preserving the count, recovers after a new 10-minute qualifying listening day, and resets from day 7. It retains current/best counts and a 35–42-day Sunday-first calendar. Playback excludes paused/buffering periods, zero app volume, Android media-stream mute and zero-volume remote receivers. Home exposes a persistent Daily Streak fire-animation switch; Reduce Motion suppresses animation without affecting tracking. Streak data remains local in ListeningStats. Baseline run #172 passed source audit and Android production APK build. The 2027-01-02 maintainer attestation records physical-device verification of the tested production candidate, including installation, migration, playback, audio output and UI; it does not claim an exhaustive USB-DAC or route-specific encoding matrix."
     },
     {
       "id": "hybrid-global-liquid-glass-enhancement",
