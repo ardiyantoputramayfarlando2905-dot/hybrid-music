@@ -86,8 +86,8 @@ private fun FlameCanvas(
             return@Canvas
         }
 
-        val flicker = if (isActive) sin(phase) else 0f
-        val lean = if (isActive) sin(phase * 0.73f + 0.8f) else 0f
+        val flicker = if (isActive) sin(phase.toDouble()).toFloat() else 0f
+        val lean = if (isActive) sin((phase * 0.73f + 0.8f).toDouble()).toFloat() else 0f
         val tipX = w * (0.50f + 0.045f * flicker)
         val sideX = w * (0.37f + 0.025f * lean)
         val muted = Color(0xFF858B93)
